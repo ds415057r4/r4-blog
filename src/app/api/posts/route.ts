@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   }
 
   const sourceType = body.source_type as SourceType;
-  const displayMode = (body.display_mode as DisplayMode) || "short";
+  const displayMode = (body.display_mode as DisplayMode) || "long";
   const status = (body.status as PostStatus) || "published";
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";

@@ -1,11 +1,10 @@
 "use client";
 
-import { BookOpen, EyeOff } from "lucide-react";
+import { EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
 import { SourceCard } from "@/components/cards/SourceCard";
-import { estimateReadingMinutes } from "@/lib/markdown/reading-time";
 import { formatDate, getPostDisplayTitle } from "@/lib/utils";
 import type { Post } from "@/types/post";
 
@@ -13,6 +12,14 @@ interface TimelineItemProps {
   post: Post;
   onTagClick?: (tag: string) => void;
   activeTag?: string | null;
+}
+
+function hasTitle(post: Post): boolean {
+  return post.source_type === "text" || Boolean(post.title?.trim());
+}
+
+export function usesSourceTopHeader(post: Post): boolean {
+  return !hasTitle(post) && post.status !== "draft";
 }
 
 export function TimelineItem({
@@ -23,31 +30,15 @@ export function TimelineItem({
   const router = useRouter();
   const displayDate = formatDate(post.published_at || post.created_at);
   const displayTitle = getPostDisplayTitle(post);
-  const isLong = post.display_mode === "long";
-  const readingMinutes = isLong
-    ? (post.reading_minutes ?? estimateReadingMinutes(post.content))
-    : null;
-  const hasVisibleTitle =
-    isLong || post.source_type === "text" || Boolean(post.title?.trim());
-  const hasBadges = post.status === "draft" || isLong;
-  const usesSourceTopHeader =
-    !hasVisibleTitle && !hasBadges && !isLong && post.source_type !== "text";
+  const hasVisibleTitle = hasTitle(post);
+  const hasBadges = post.status === "draft";
+  const sourceTopHeader = usesSourceTopHeader(post);
 
   const badgeElements = (
-    <>
-      {post.status === "draft" && (
-        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
-          <EyeOff className="h-3 w-3" />
-          임시저장
-        </span>
-      )}
-      {isLong && (
-        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300">
-          <BookOpen className="h-3 w-3" />
-          장문 · 약 {readingMinutes}분
-        </span>
-      )}
-    </>
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
+      <EyeOff className="h-3 w-3" />
+      임시저장
+    </span>
   );
 
   const handleCardClick = (e: MouseEvent<HTMLElement>) => {
@@ -78,7 +69,7 @@ export function TimelineItem({
       <time
         dateTime={post.published_at || post.created_at}
         className={`hidden sm:flex absolute top-6 left-0 w-[88px] items-center justify-end font-mono text-xs leading-none text-zinc-400 transition-colors duration-200 group-hover:text-zinc-700 dark:text-zinc-500 dark:group-hover:text-sky-300 ${
-          usesSourceTopHeader ? "h-10" : "h-7"
+          sourceTopHeader ? "h-10" : "h-7"
         }`}
       >
         {displayDate}
@@ -88,7 +79,7 @@ export function TimelineItem({
       <span
         aria-hidden="true"
         className={`absolute top-7 left-[4px] z-10 flex h-4 w-4 items-center justify-center rounded-full border border-zinc-300 bg-[#fafafc] transition-all duration-300 group-hover:border-sky-400 group-hover:shadow-[0_0_16px_3px_rgba(96,165,250,0.45)] sm:left-[100px] dark:border-white/30 dark:bg-[#050608] ${
-          usesSourceTopHeader ? "sm:top-[36px]" : "sm:top-[30px]"
+          sourceTopHeader ? "sm:top-[36px]" : "sm:top-[30px]"
         }`}
       >
         <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 transition-colors duration-300 group-hover:bg-sky-400 dark:bg-zinc-500" />
@@ -141,8 +132,7 @@ export function TimelineItem({
           )
         )}
 
-        {/* Source Embedded Card on timeline for short posts only */}
-        {!isLong && post.source_type !== "text" && (
+        {post.source_type !== "text" && (
           <div className={hasVisibleTitle ? "mt-3" : ""}>
             <SourceCard
               sourceType={post.source_type}
@@ -153,8 +143,7 @@ export function TimelineItem({
           </div>
         )}
 
-        {/* Short mode renders plain-text body inline; Long mode hides body completely on timeline */}
-        {!isLong && post.content.trim() && (
+        {post.content.trim() && (
           <div
             className={
               post.source_type !== "text"
@@ -162,7 +151,7 @@ export function TimelineItem({
                 : "mt-4"
             }
           >
-            <p className="whitespace-pre-wrap break-words text-[14.5px] leading-[1.75] text-zinc-700 dark:text-zinc-300">
+            <p className="line-clamp-3 whitespace-pre-wrap break-words text-[14.5px] leading-[1.75] text-zinc-700 dark:text-zinc-300">
               {post.content}
             </p>
           </div>

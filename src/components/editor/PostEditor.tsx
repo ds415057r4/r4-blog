@@ -35,13 +35,11 @@ import { SourceSymbol } from "@/components/cards/SourceIcon";
 import { EditorSelect } from "@/components/editor/EditorSelect";
 import { MarkdownRenderer } from "@/components/markdown/MarkdownRenderer";
 import { queuePublishCelebration } from "@/components/post/PublishCelebration";
-import { estimateReadingMinutes } from "@/lib/markdown/reading-time";
 import { detectSourceType } from "@/lib/metadata/parse-url";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { POST_IMAGE_BUCKET, POST_IMAGE_ROUTE } from "@/lib/supabase/post-images";
 import { cn } from "@/lib/utils";
 import type {
-  DisplayMode,
   MetadataResponse,
   Post,
   PostStatus,
@@ -313,11 +311,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
   const [sourceMeta, setSourceMeta] = useState<Record<string, unknown>>(
     (initialPost?.source_meta as Record<string, unknown>) ?? {}
   );
-  const [displayMode, setDisplayMode] = useState<DisplayMode>(
-    initialPost?.source_type === "text"
-      ? (initialPost.display_mode ?? "short")
-      : "short"
-  );
   const [title, setTitle] = useState(initialPost?.title ?? "");
   const [content, setContent] = useState(initialPost?.content ?? "");
   const [tags, setTags] = useState<string[]>(initialPost?.tags ?? []);
@@ -336,8 +329,8 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
     SOURCE_OPTIONS.find((o) => o.type === sourceType) ?? SOURCE_OPTIONS[0];
   const hasSourceMeta =
     sourceType !== "text" && Object.keys(sourceMeta).length > 0;
-  const isMarkdownMode = sourceType === "text" && displayMode === "long";
-  const readingMinutes = estimateReadingMinutes(content);
+  const isUnchangedPlainText =
+    initialPost?.display_mode === "short" && content === initialPost.content;
 
   const goToStep = (targetStep: EditorStep) => {
     setError(null);
@@ -386,9 +379,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
       setSourceUrl(data.sourceUrl);
       setFetchedForUrl(trimmed);
       setSourceMeta(data.sourceMeta as Record<string, unknown>);
-      if (data.sourceType !== "text") {
-        setDisplayMode("short");
-      }
       if (data.warning) {
         setMetaWarning(data.warning);
         setManualMetaOpen(true);
@@ -413,7 +403,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
         setMetaWarning(null);
         return;
       }
-      setDisplayMode("short");
       if (sourceType !== nextType) {
         setSourceUrl("");
         setFetchedForUrl("");
@@ -473,9 +462,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
     const detected = detectSourceType(nextUrl);
     if (detected && detected !== sourceType) {
       setSourceType(detected);
-      if (detected !== "text") {
-        setDisplayMode("short");
-      }
     }
   };
 
@@ -484,7 +470,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
     const detected = detectSourceType(pasted);
     if (detected && detected !== "text") {
       setSourceType(detected);
-      setDisplayMode("short");
       void fetchMetadata(pasted, detected);
     }
   };
@@ -647,7 +632,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
           source_type: sourceType,
           source_url: isTextSource ? null : sourceUrl.trim(),
           source_meta: isTextSource ? {} : sourceMeta,
-          display_mode: isTextSource ? displayMode : "short",
+          display_mode: isUnchangedPlainText ? "short" : "long",
           tags: pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags,
           status: targetStatus,
         }),
@@ -781,68 +766,26 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
               className="flex flex-1 flex-col pt-[max(0px,calc(50dvh-12.5rem))]"
             >
               <div className="relative -top-3 w-full space-y-8 py-4">
-                {/* Row 1: Source Pills + Display Mode Segmented Pill (text only) */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {SOURCE_OPTIONS.map((opt) => {
-                      const active = sourceType === opt.type;
-                      return (
-                        <button
-                          key={opt.type}
-                          type="button"
-                          onClick={() => handleSelectSource(opt.type)}
-                          className={cn(
-                            "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-all",
-                            active
-                              ? "prismatic-border prismatic-border-always border-transparent bg-zinc-900 text-white shadow-sm dark:bg-white/[0.11] dark:text-zinc-50"
-                              : "border-zinc-200/80 bg-white/70 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
-                          )}
-                        >
-                          <SourceSymbol type={opt.type} className="h-3.5 w-3.5" />
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className={cn(sourceType !== "text" && "invisible")}>
-                    <div className="inline-flex rounded-full border border-zinc-200/80 bg-zinc-100/80 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                      {(
-                        [
-                          { key: "short", label: "단문" },
-                          { key: "long", label: "장문" },
-                        ] as const
-                      ).map((item) => {
-                        const active = displayMode === item.key;
-                        return (
-                          <button
-                            key={item.key}
-                            type="button"
-                            onClick={() => setDisplayMode(item.key)}
-                            className={cn(
-                              "relative rounded-full px-3.5 py-1 text-xs font-medium transition-colors",
-                              active
-                                ? "text-zinc-900 dark:text-zinc-50"
-                                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                            )}
-                          >
-                            {active && (
-                              <motion.span
-                                layoutId="editor-display-mode"
-                                transition={
-                                  prefersReducedMotion
-                                    ? { duration: 0 }
-                                    : { type: "spring", stiffness: 420, damping: 32 }
-                                }
-                                className="absolute inset-0 rounded-full bg-white shadow-sm dark:bg-white/[0.14]"
-                              />
-                            )}
-                            <span className="relative z-10">{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {SOURCE_OPTIONS.map((opt) => {
+                    const active = sourceType === opt.type;
+                    return (
+                      <button
+                        key={opt.type}
+                        type="button"
+                        onClick={() => handleSelectSource(opt.type)}
+                        className={cn(
+                          "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-all",
+                          active
+                            ? "prismatic-border prismatic-border-always border-transparent bg-zinc-900 text-white shadow-sm dark:bg-white/[0.11] dark:text-zinc-50"
+                            : "border-zinc-200/80 bg-white/70 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
+                        )}
+                      >
+                        <SourceSymbol type={opt.type} className="h-3.5 w-3.5" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {sourceType === "text" ? (
@@ -900,13 +843,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
                   className="relative z-10"
                 >
                   <div className="flex items-center gap-3">
-                    {sourceType === "text" ? (
-                      <p className="min-w-0 text-xs text-zinc-400 dark:text-zinc-500">
-                        {displayMode === "short"
-                          ? "단문 · 메인 타임라인에 본문 바로 노출"
-                          : "장문 · 메인에서는 제목만 노출, 상세에서 열람"}
-                      </p>
-                    ) : (
+                    {sourceType !== "text" && (
                       <button
                         type="button"
                         aria-expanded={manualMetaOpen}
@@ -986,9 +923,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
                 <div className="space-y-4">
                   <div className="flex justify-end">
                     <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
-                      {isMarkdownMode
-                        ? `${content.length}자 · 약 ${readingMinutes}분`
-                        : `${content.length}자`}
+                      {content.length}자
                     </span>
                   </div>
 
@@ -1016,156 +951,140 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
                   )}
                 </div>
 
-                {isMarkdownMode ? (
-                  <>
-                    {/* Minimal Inline Markdown Toolbar */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-y border-zinc-200/70 py-2 dark:border-white/[0.07]">
-                      <div className="flex flex-wrap items-center gap-0.5">
-                        {TOOLBAR_ITEMS.map((item) => {
-                          const Icon = item.icon;
-                          return (
-                            <button
-                              key={item.label}
-                              type="button"
-                              title={item.label}
-                              aria-label={item.label}
-                              onClick={() =>
-                                insertAtCursor(
-                                  item.before,
-                                  item.after,
-                                  item.placeholder
-                                )
-                              }
-                              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
-                            >
-                              <Icon className="h-4 w-4" />
-                            </button>
-                          );
-                        })}
-
+                {/* Minimal Inline Markdown Toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-zinc-200/70 py-2 dark:border-white/[0.07]">
+                  <div className="flex flex-wrap items-center gap-0.5">
+                    {TOOLBAR_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      return (
                         <button
+                          key={item.label}
                           type="button"
-                          title="이미지 업로드"
-                          aria-label="이미지 업로드"
-                          disabled={uploadingImage}
-                          onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1 rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-200/60 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
+                          title={item.label}
+                          aria-label={item.label}
+                          onClick={() =>
+                            insertAtCursor(
+                              item.before,
+                              item.after,
+                              item.placeholder
+                            )
+                          }
+                          className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
                         >
-                          {uploadingImage ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <ImagePlus className="h-4 w-4" />
-                          )}
+                          <Icon className="h-4 w-4" />
                         </button>
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) void uploadImageFile(f);
-                            e.target.value = "";
-                          }}
-                        />
-                      </div>
+                      );
+                    })}
 
-                      <div className="inline-flex rounded-full border border-zinc-200/80 bg-zinc-100/80 p-0.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
-                        {VIEW_TABS.map((tab) => {
-                          const active = editorTab === tab.key;
-                          return (
-                            <button
-                              key={tab.key}
-                              type="button"
-                              onClick={() => setEditorTab(tab.key)}
-                              className={cn(
-                                "relative rounded-full px-3 py-1 font-medium transition-colors",
-                                active
-                                  ? "text-zinc-900 dark:text-zinc-50"
-                                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                              )}
-                            >
-                              {active && (
-                                <motion.span
-                                  layoutId="editor-view-tab"
-                                  transition={
-                                    prefersReducedMotion
-                                      ? { duration: 0 }
-                                      : { type: "spring", stiffness: 420, damping: 32 }
-                                  }
-                                  className="absolute inset-0 rounded-full bg-white shadow-sm dark:bg-white/[0.14]"
-                                />
-                              )}
-                              <span className="relative z-10">{tab.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Borderless Markdown / Split / Preview Stage */}
-                    <div
-                      className={cn(
-                        "grid min-h-[340px] flex-1",
-                        editorTab === "split"
-                          ? "gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-zinc-200/70 dark:lg:divide-white/[0.08]"
-                          : "grid-cols-1"
-                      )}
+                    <button
+                      type="button"
+                      title="이미지 업로드"
+                      aria-label="이미지 업로드"
+                      disabled={uploadingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-200/60 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
                     >
-                      {editorTab !== "preview" && (
-                        <textarea
-                          ref={textareaRef}
-                          value={content}
-                          onChange={(e) => setContent(e.target.value)}
-                          onPaste={handleEditorPaste}
-                          onDrop={handleEditorDrop}
-                          rows={17}
-                          placeholder="마크다운으로 생각을 기록하세요. 이미지는 드래그하거나 붙여넣을 수 있습니다."
-                          className={cn(
-                            "min-h-[340px] w-full resize-none bg-transparent text-[15px] leading-[1.85] text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600",
-                            editorTab === "split" && "lg:pr-6"
-                          )}
-                        />
+                      {uploadingImage ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ImagePlus className="h-4 w-4" />
                       )}
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void uploadImageFile(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
 
-                      {editorTab !== "write" && (
-                        <div
+                  <div className="inline-flex rounded-full border border-zinc-200/80 bg-zinc-100/80 p-0.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                    {VIEW_TABS.map((tab) => {
+                      const active = editorTab === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setEditorTab(tab.key)}
                           className={cn(
-                            "min-h-[340px]",
-                            editorTab === "split" && "lg:pl-6"
+                            "relative rounded-full px-3 py-1 font-medium transition-colors",
+                            active
+                              ? "text-zinc-900 dark:text-zinc-50"
+                              : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                           )}
                         >
-                          {content.trim() ? (
-                            <MarkdownRenderer content={content} />
-                          ) : (
-                            <div className="flex h-full min-h-[260px] items-center justify-center text-xs text-zinc-400 dark:text-zinc-600">
-                              <Eye className="mr-1.5 h-3.5 w-3.5" />
-                              미리보기할 본문이 없습니다.
-                            </div>
+                          {active && (
+                            <motion.span
+                              layoutId="editor-view-tab"
+                              transition={
+                                prefersReducedMotion
+                                  ? { duration: 0 }
+                                  : { type: "spring", stiffness: 420, damping: 32 }
+                              }
+                              className="absolute inset-0 rounded-full bg-white shadow-sm dark:bg-white/[0.14]"
+                            />
                           )}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  /* Plain Text Writing Canvas for Short & External-Source Posts */
-                  <div
-                    className={cn(
-                      "flex-1",
-                      sourceType === "text" &&
-                        "border-t border-zinc-200/70 pt-5 dark:border-white/[0.07]"
-                    )}
-                  >
+                          <span className="relative z-10">{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Borderless Markdown / Split / Preview Stage */}
+                <div
+                  className={cn(
+                    "grid min-h-[340px] flex-1",
+                    editorTab === "split"
+                      ? "gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-zinc-200/70 dark:lg:divide-white/[0.08]"
+                      : "grid-cols-1"
+                  )}
+                >
+                  {editorTab !== "preview" && (
                     <textarea
                       ref={textareaRef}
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
-                      rows={12}
-                      placeholder="짧은 생각을 자유롭게 남겨보세요."
-                      className="min-h-[320px] w-full resize-none bg-transparent text-[15px] leading-[1.85] text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600"
+                      onPaste={handleEditorPaste}
+                      onDrop={handleEditorDrop}
+                      rows={17}
+                      placeholder="마크다운으로 생각을 기록하세요. 이미지는 드래그하거나 붙여넣을 수 있습니다."
+                      className={cn(
+                        "min-h-[340px] w-full resize-none bg-transparent text-[15px] leading-[1.85] text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600",
+                        editorTab === "split" && "lg:pr-6"
+                      )}
                     />
-                  </div>
-                )}
+                  )}
+
+                  {editorTab !== "write" && (
+                    <div
+                      className={cn(
+                        "min-h-[340px]",
+                        editorTab === "split" && "lg:pl-6"
+                      )}
+                    >
+                      {content.trim() ? (
+                        isUnchangedPlainText ? (
+                          <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.85] text-zinc-900 dark:text-zinc-100">
+                            {content}
+                          </p>
+                        ) : (
+                          <MarkdownRenderer content={content} />
+                        )
+                      ) : (
+                        <div className="flex h-full min-h-[260px] items-center justify-center text-xs text-zinc-400 dark:text-zinc-600">
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          미리보기할 본문이 없습니다.
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 {/* Inline Tag Bar */}
                 <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200/70 pt-4 dark:border-white/[0.07]">

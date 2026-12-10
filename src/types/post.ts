@@ -53,7 +53,6 @@ export interface Post {
   published_at: string | null;
   created_at: string;
   updated_at: string;
-  reading_minutes?: number;
 }
 
 export interface PostFormPayload {

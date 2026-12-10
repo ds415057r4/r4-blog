@@ -6,7 +6,7 @@ import { SourceSymbol } from "@/components/cards/SourceIcon";
 import { TIMELINE_PAGE_SIZE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Post, SourceType } from "@/types/post";
-import { TimelineItem } from "./TimelineItem";
+import { TimelineItem, usesSourceTopHeader } from "./TimelineItem";
 
 interface TimelineFeedProps {
   initialPosts: Post[];
@@ -335,21 +335,7 @@ export function TimelineFeed({
         <div className="space-y-5">
           {(() => {
             const firstPost = posts[0];
-            const firstIsLong = firstPost?.display_mode === "long";
-            const firstHasVisibleTitle =
-              firstPost &&
-              (firstIsLong ||
-                firstPost.source_type === "text" ||
-                Boolean(firstPost.title?.trim()));
-            const firstHasBadges =
-              firstPost && (firstPost.status === "draft" || firstIsLong);
-            const firstPostUsesSourceHeader = Boolean(
-              firstPost &&
-                !firstHasVisibleTitle &&
-                !firstHasBadges &&
-                !firstIsLong &&
-                firstPost.source_type !== "text"
-            );
+            const firstPostUsesSourceHeader = firstPost && usesSourceTopHeader(firstPost);
 
             return (
               <div className="relative flex flex-col gap-5">

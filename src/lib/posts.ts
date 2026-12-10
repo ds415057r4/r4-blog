@@ -1,19 +1,12 @@
 import type { Post, SourceType } from "@/types/post";
 import { TIMELINE_PAGE_SIZE } from "./constants";
 import { DEMO_POSTS } from "./demo-posts";
-import { estimateReadingMinutes } from "./markdown/reading-time";
+import { getTimelinePreview } from "./markdown/timeline-preview";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createServerSupabaseClient } from "./supabase/server";
 
 function toTimelinePost(post: Post): Post {
-  if (post.display_mode === "long") {
-    return {
-      ...post,
-      reading_minutes: estimateReadingMinutes(post.content),
-      content: "",
-    };
-  }
-  return post;
+  return { ...post, content: getTimelinePreview(post.content, post.display_mode === "long") };
 }
 
 export interface TimelineQueryOptions {
