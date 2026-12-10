@@ -52,3 +52,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+## 라이선스
+
+프로젝트 소스는 [GNU AGPLv3](./LICENSE)로 배포합니다. 원본 저장소 출처 표기와 네트워크 운영 시 소스 제공 조건은 [NOTICE](./NOTICE)를 확인하세요.
