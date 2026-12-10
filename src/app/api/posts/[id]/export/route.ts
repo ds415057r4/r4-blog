@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { generateMarkdownExport } from "@/lib/markdown/export";
 import { getPostById } from "@/lib/posts";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { resolveExportedPostImages } from "@/lib/supabase/post-images";
 import { getSessionUser } from "@/lib/supabase/server";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { searchParams } = new URL(request.url);
+  const { origin, searchParams } = new URL(request.url);
   const format = searchParams.get("format") || "md";
 
   if (format !== "md") {
@@ -43,7 +44,10 @@ export async function GET(
     return NextResponse.json({ error: "글을 찾을 수 없습니다." }, { status: 404 });
   }
 
-  const { filename, content } = generateMarkdownExport(post);
+  const { filename, content } = generateMarkdownExport({
+    ...post,
+    content: resolveExportedPostImages(post.content, origin),
+  });
   const asciiFallback = filename.replace(/[^\x20-\x7E]/g, "_");
   const encodedFilename = encodeURIComponent(filename);
 

@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ClipboardEvent,
@@ -37,6 +38,7 @@ import { queuePublishCelebration } from "@/components/post/PublishCelebration";
 import { estimateReadingMinutes } from "@/lib/markdown/reading-time";
 import { detectSourceType } from "@/lib/metadata/parse-url";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { POST_IMAGE_BUCKET, POST_IMAGE_ROUTE } from "@/lib/supabase/post-images";
 import { cn } from "@/lib/utils";
 import type {
   DisplayMode,
@@ -549,19 +551,15 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
       const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
-        .from("post-images")
+        .from(POST_IMAGE_BUCKET)
         .upload(filePath, file, { upsert: false });
 
       if (uploadError) {
         throw new Error(uploadError.message);
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("post-images").getPublicUrl(filePath);
-
-      const altText = file.name.replace(/\.[^.]+$/, "") || "image";
-      insertAtCursor(`![${altText}](${publicUrl})\n`);
+      const altText = file.name.replace(/\.[^.]+$/, "").replace(/[\[\]\r\n]/g, "") || "image";
+      insertAtCursor(`![${altText}](${POST_IMAGE_ROUTE}${filePath})\n`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "이미지 업로드 중 오류가 발생했습니다."
@@ -610,6 +608,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
   };
 
   const handleSubmit = async (targetStatus: PostStatus) => {
+    if (saving || uploadingImage) return;
     setError(null);
     if (isDemo) {
       setError(
@@ -631,6 +630,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
     }
 
     setSaving(targetStatus);
+    const pendingTag = tagInput.replace(/^#/, "").trim();
     try {
       const endpoint =
         mode === "edit" && initialPost
@@ -648,7 +648,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
           source_url: isTextSource ? null : sourceUrl.trim(),
           source_meta: isTextSource ? {} : sourceMeta,
           display_mode: isTextSource ? displayMode : "short",
-          tags,
+          tags: pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags,
           status: targetStatus,
         }),
       });
@@ -673,6 +673,29 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
     }
   };
 
+  const publishFromShortcut = useEffectEvent(() => {
+    void handleSubmit("published");
+  });
+
+  useEffect(() => {
+    if (step !== 2) return;
+
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key !== "Enter" || !event.metaKey || event.shiftKey ||
+        event.altKey || event.ctrlKey || event.isComposing
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) publishFromShortcut();
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [step]);
+
   const updateMetaField = (key: string, value: unknown) => {
     setSourceMeta((prev) => ({ ...prev, [key]: value }));
   };
@@ -692,11 +715,11 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
   return (
     <div className="post-editor flex min-h-[calc(100vh-8rem)] flex-col">
       {toastMessage && createPortal(
-        <div className="pointer-events-none fixed inset-x-0 top-4 z-50 print:hidden">
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-50 sm:top-4 print:hidden">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <div className={cn(
-              "ml-[3.25rem] flex justify-center",
-              isDemo ? "mr-[3.25rem]" : "mr-[8.75rem]"
+              "flex justify-center sm:ml-[6.25rem]",
+              isDemo ? "sm:mr-[6.25rem]" : "sm:mr-[9.25rem]"
             )}>
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -48 }}
@@ -1189,7 +1212,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      disabled={saving !== null}
+                      disabled={saving !== null || uploadingImage}
                       onClick={() => handleSubmit("draft")}
                       className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:text-zinc-950 disabled:opacity-50 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-white/25 dark:hover:text-zinc-100"
                     >
@@ -1201,14 +1224,18 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
 
                     <button
                       type="button"
-                      disabled={saving !== null}
+                      disabled={saving !== null || uploadingImage}
                       onClick={() => handleSubmit("published")}
+                      aria-keyshortcuts="Meta+Enter"
                       className="prismatic-border prismatic-border-always inline-flex items-center gap-1.5 rounded-full border border-transparent bg-zinc-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-white/[0.12] dark:text-zinc-50 dark:hover:bg-white/[0.18]"
                     >
                       {saving === "published" && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
                       <span>{mode === "edit" ? "수정 완료" : "발행하기"}</span>
+                      <kbd aria-hidden="true" className="ml-1 rounded border border-white/25 px-1.5 font-mono text-[10px] leading-4 text-white/80">
+                        ⌘ Enter
+                      </kbd>
                     </button>
                   </div>
                 </div>

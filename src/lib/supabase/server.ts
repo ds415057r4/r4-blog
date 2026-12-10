@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { User } from "@supabase/supabase-js";
-import { getSupabaseConfig, isOwnerUser } from "./config";
+import { getSupabaseConfig } from "./config";
+import { getOwnerAccess } from "./owner-access";
 
 export async function createServerSupabaseClient() {
   const config = getSupabaseConfig();
@@ -30,21 +31,27 @@ export async function createServerSupabaseClient() {
 export async function getSessionUser(): Promise<{
   user: User | null;
   isOwner: boolean;
+  requiresMfa: boolean;
 }> {
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
-    return { user: null, isOwner: false };
+    return { user: null, isOwner: false, requiresMfa: false };
   }
 
   try {
     const {
       data: { user },
+      error,
     } = await supabase.auth.getUser();
+    if (error) return { user: null, isOwner: false, requiresMfa: false };
+
+    const access = await getOwnerAccess(supabase.auth, user);
     return {
       user,
-      isOwner: isOwnerUser(user),
+      isOwner: access === "owner",
+      requiresMfa: access === "mfa-required",
     };
   } catch {
-    return { user: null, isOwner: false };
+    return { user: null, isOwner: false, requiresMfa: false };
   }
 }

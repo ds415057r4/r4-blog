@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
+import { getPostImageUrl } from "@/lib/supabase/post-images";
 import { cn } from "@/lib/utils";
 
 function extractTextFromNode(node: ReactNode): string {
@@ -126,10 +127,11 @@ export function MarkdownRenderer({
             );
           },
           img({ src, alt, ...props }) {
+            const imageUrl = typeof src === "string" ? getPostImageUrl(src) ?? src : src;
             return (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={src}
+                src={imageUrl}
                 alt={alt || ""}
                 className="print-avoid-break my-4 max-h-[520px] rounded-2xl border border-zinc-200/80 object-contain dark:border-white/10"
                 {...props}

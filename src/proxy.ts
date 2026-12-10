@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseConfig, isOwnerUser } from "@/lib/supabase/config";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import { getOwnerAccess } from "@/lib/supabase/owner-access";
 
 export async function proxy(request: NextRequest) {
   const config = getSupabaseConfig();
@@ -29,17 +30,22 @@ export async function proxy(request: NextRequest) {
 
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
   const isProtectedRoute =
     pathname.startsWith("/write") || pathname.startsWith("/edit");
 
-  if (isProtectedRoute && (!user || !isOwnerUser(user))) {
+  if (isProtectedRoute && (error || (await getOwnerAccess(supabase.auth, user)) !== "owner")) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    const loginResponse = NextResponse.redirect(loginUrl);
+    for (const cookie of supabaseResponse.cookies.getAll()) {
+      loginResponse.cookies.set(cookie);
+    }
+    return loginResponse;
   }
 
   return supabaseResponse;

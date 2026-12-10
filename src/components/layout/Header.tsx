@@ -1,15 +1,13 @@
 "use client";
 
-import { Home, LogOut, Moon, PenSquare, Sun } from "lucide-react";
+import { Home, Info, LogIn, LogOut, Moon, PenSquare, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cn } from "@/lib/utils";
-
-const HOLD_DURATION_MS = 650;
 
 const FLOATING_ICON_BTN_CLASS =
   "inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200/80 bg-white/75 text-zinc-600 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.12)] backdrop-blur-xl transition hover:border-zinc-300 hover:bg-white/90 hover:text-zinc-900 dark:border-white/[0.12] dark:bg-[#0b0d12]/70 dark:text-zinc-300 dark:shadow-[0_10px_30px_-8px_rgba(0,0,0,0.75)] dark:hover:border-white/25 dark:hover:bg-[#0b0d12]/85 dark:hover:text-zinc-100";
@@ -24,19 +22,8 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
   const [mounted, setMounted] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [holding, setHolding] = useState(false);
   const lastScrollYRef = useRef(0);
-  const holdTimerRef = useRef<number | null>(null);
-  const longPressedRef = useRef(false);
   const router = useRouter();
-
-  const clearHoldTimer = useCallback(() => {
-    if (holdTimerRef.current !== null) {
-      window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    setHolding(false);
-  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -63,32 +50,8 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      clearHoldTimer();
-    };
-  }, [clearHoldTimer]);
-
-  const handleThemePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
-    if (isOwner || e.button !== 0) return;
-    longPressedRef.current = false;
-    clearHoldTimer();
-    setHolding(true);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      longPressedRef.current = true;
-      setHolding(false);
-      router.push("/login");
-    }, HOLD_DURATION_MS);
-  };
-
-  const handleThemeClick = () => {
-    if (longPressedRef.current) {
-      longPressedRef.current = false;
-      return;
-    }
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
-  };
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const handleLogout = async () => {
     if (!isSupabaseConfigured()) return;
@@ -112,17 +75,24 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
       )}
     >
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link
-          href="/"
-          title={siteTitle}
-          aria-label={`${siteTitle} 홈`}
+        <div
           className={cn(
-            FLOATING_ICON_BTN_CLASS,
+            "flex items-center gap-2",
             visible ? "pointer-events-auto" : "pointer-events-none"
           )}
         >
-          <Home className="h-4 w-4" />
-        </Link>
+          <Link
+            href="/"
+            title={siteTitle}
+            aria-label={`${siteTitle} 홈`}
+            className={FLOATING_ICON_BTN_CLASS}
+          >
+            <Home className="h-4 w-4" />
+          </Link>
+          <Link href="/about" title="소개" aria-label="소개" className={FLOATING_ICON_BTN_CLASS}>
+            <Info className="h-4 w-4" />
+          </Link>
+        </div>
 
         <div
           className={cn(
@@ -143,20 +113,9 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
 
           <button
             type="button"
-            onPointerDown={handleThemePointerDown}
-            onPointerUp={clearHoldTimer}
-            onPointerLeave={clearHoldTimer}
-            onPointerCancel={clearHoldTimer}
-            onContextMenu={(e) => {
-              if (!isOwner) e.preventDefault();
-            }}
-            onClick={handleThemeClick}
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
             aria-label="테마 전환"
-            className={cn(
-              FLOATING_ICON_BTN_CLASS,
-              "select-none touch-none",
-              holding && "scale-95 border-sky-400/60 dark:border-sky-400/60"
-            )}
+            className={FLOATING_ICON_BTN_CLASS}
           >
             {mounted ? (
               resolvedTheme === "dark" ? (
@@ -168,6 +127,17 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
               <span className="h-4 w-4" />
             )}
           </button>
+
+          {!isOwner && (
+            <Link
+              href="/login"
+              title="로그인"
+              aria-label="로그인"
+              className={FLOATING_ICON_BTN_CLASS}
+            >
+              <LogIn className="h-4 w-4" />
+            </Link>
+          )}
 
           {isOwner && (
             <button

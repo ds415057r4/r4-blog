@@ -30,9 +30,16 @@ pnpm dev
 
 ### 3. 실제 Supabase 프로젝트 연결
 1. [Supabase](https://supabase.com/)에서 새 프로젝트를 생성합니다.
-2. Supabase Dashboard → **SQL Editor**에서 [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql) 전체 내용을 실행해 테이블, 인덱스, RLS 정책, `post-images` 스토리지 버킷을 생성합니다.
-3. Supabase Dashboard → **Authentication → Users → Add user**에서 본인 계정(이메일/비밀번호)을 1개 생성합니다.
-4. `.env.example`을 복사해 `.env.local`을 만들고 값을 채웁니다:
+2. Supabase Dashboard → **SQL Editor**에서 [`supabase/migrations/`](./supabase/migrations/)의 SQL을 번호순으로 한 번씩 실행합니다. 이미 적용한 파일은 건너뛰고 `003_owner_and_image_privacy.sql`, `004_require_owner_mfa.sql`을 순서대로 적용합니다.
+3. Supabase Dashboard → **Authentication → Users**에서 소유자 계정을 만들거나 확인합니다. SQL Editor에서 아래 이메일을 해당 계정의 이메일로 바꿔 실행합니다. 데이터베이스는 이 계정의 Auth ID에 글 작성·수정·삭제와 이미지 업로드 권한을 부여합니다.
+
+```sql
+insert into blog_private.owner_account (user_id)
+select id from auth.users where lower(email) = lower('your-email@example.com')
+on conflict (singleton) do update set user_id = excluded.user_id;
+```
+
+4. `.env.example`을 복사해 `.env.local`을 만들고 `OWNER_EMAIL`에 위와 같은 이메일을 설정합니다.
 ```bash
 cp .env.example .env.local
 ```
@@ -44,7 +51,11 @@ OWNER_EMAIL=your-email@example.com
 GITHUB_TOKEN=
 ```
 > Supabase Auth + RLS 정책으로 쓰기 권한을 보호하므로 **Publishable Key**만 있으면 동작합니다(`Secret Key` / `sb_secret_...`는 클라이언트용 `NEXT_PUBLIC_`에 절대 넣지 마세요).
-5. 개발 서버를 실행하고 `/login`에서 로그인한 뒤 글을 작성합니다.
+5. Supabase Dashboard의 **Authentication → Multi-Factor**에서 인증 앱(TOTP)의 등록과 검증을 활성화합니다. 개발 서버를 실행한 뒤 헤더의 로그인 버튼을 누릅니다. 소유자 비밀번호가 확인되면 인증 앱에 QR 코드를 등록하고 6자리 코드를 입력합니다. 이후 로그인에서는 이미 등록한 인증 앱의 코드만 입력하면 됩니다.
+
+`004_require_owner_mfa.sql`은 MFA를 완료한 소유자 세션에만 글 쓰기, 삭제, 임시저장 및 비공개 이미지 접근을 허용합니다. 기존 환경의 경우 인증 화면을 제공하는 새 앱 버전과 함께 적용합니다.
+
+첨부 파일은 비공개 `post-images` 버킷에 보관됩니다. 발행된 글이 참조하는 이미지만 방문자에게 표시됩니다. 기존 블로그 글은 이전 Supabase 이미지 링크를 자동으로 변환합니다. 이미 배포하거나 내보낸 문서에 남은 직접 다운로드 URL은 링크를 새 블로그 이미지 주소로 바꾸거나 Markdown을 다시 내보내야 합니다.
 
 ## 검증 명령
 ```bash

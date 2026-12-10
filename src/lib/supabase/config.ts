@@ -33,6 +33,6 @@ export function isOwnerUser(
 ): boolean {
   if (!user) return false;
   const configuredOwnerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
-  if (!configuredOwnerEmail) return true;
+  if (!configuredOwnerEmail) return false;
   return user.email?.trim().toLowerCase() === configuredOwnerEmail;
 }
