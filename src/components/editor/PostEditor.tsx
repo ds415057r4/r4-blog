@@ -329,8 +329,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
     SOURCE_OPTIONS.find((o) => o.type === sourceType) ?? SOURCE_OPTIONS[0];
   const hasSourceMeta =
     sourceType !== "text" && Object.keys(sourceMeta).length > 0;
-  const isUnchangedPlainText =
-    initialPost?.display_mode === "short" && content === initialPost.content;
 
   const goToStep = (targetStep: EditorStep) => {
     setError(null);
@@ -632,7 +630,6 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
           source_type: sourceType,
           source_url: isTextSource ? null : sourceUrl.trim(),
           source_meta: isTextSource ? {} : sourceMeta,
-          display_mode: isUnchangedPlainText ? "short" : "long",
           tags: pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags,
           status: targetStatus,
         }),
@@ -1070,13 +1067,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
                       )}
                     >
                       {content.trim() ? (
-                        isUnchangedPlainText ? (
-                          <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.85] text-zinc-900 dark:text-zinc-100">
-                            {content}
-                          </p>
-                        ) : (
-                          <MarkdownRenderer content={content} />
-                        )
+                        <MarkdownRenderer content={content} />
                       ) : (
                         <div className="flex h-full min-h-[260px] items-center justify-center text-xs text-zinc-400 dark:text-zinc-600">
                           <Eye className="mr-1.5 h-3.5 w-3.5" />

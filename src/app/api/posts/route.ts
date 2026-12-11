@@ -7,10 +7,9 @@ import {
   getSessionUser,
 } from "@/lib/supabase/server";
 import { slugify } from "@/lib/utils";
-import type { DisplayMode, PostStatus, SourceType } from "@/types/post";
+import type { PostStatus, SourceType } from "@/types/post";
 
 const SOURCE_TYPES = new Set<SourceType>(["text", "youtube", "twitter", "github"]);
-const DISPLAY_MODES = new Set<DisplayMode>(["short", "long"]);
 const POST_STATUSES = new Set<PostStatus>(["draft", "published"]);
 
 export async function GET(request: Request) {
@@ -77,7 +76,6 @@ export async function POST(request: Request) {
   }
 
   const sourceType = body.source_type as SourceType;
-  const displayMode = (body.display_mode as DisplayMode) || "long";
   const status = (body.status as PostStatus) || "published";
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
@@ -105,12 +103,6 @@ export async function POST(request: Request) {
   if (!SOURCE_TYPES.has(sourceType)) {
     return NextResponse.json(
       { error: "올바르지 않은 출처 유형입니다." },
-      { status: 400 }
-    );
-  }
-  if (!DISPLAY_MODES.has(displayMode)) {
-    return NextResponse.json(
-      { error: "올바르지 않은 표시 모드입니다." },
       { status: 400 }
     );
   }
@@ -160,7 +152,6 @@ export async function POST(request: Request) {
       source_type: sourceType,
       source_url: sourceUrl,
       source_meta: sourceMeta,
-      display_mode: displayMode,
       tags,
       status,
       published_at: status === "published" ? new Date().toISOString() : null,

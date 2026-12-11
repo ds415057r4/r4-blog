@@ -94,7 +94,7 @@ export function MarkdownRenderer({
   return (
     <div
       className={cn(
-        "prose prose-zinc dark:prose-invert max-w-none",
+        "prose prose-zinc dark:prose-invert max-w-none prose-p:whitespace-pre-line",
         "prose-headings:scroll-mt-24 prose-headings:font-semibold prose-headings:tracking-tight",
         "prose-a:text-sky-600 dark:prose-a:text-sky-400 prose-a:no-underline hover:prose-a:underline",
         "prose-blockquote:border-l-sky-400/60 prose-blockquote:bg-zinc-100/60 dark:prose-blockquote:bg-white/[0.03] prose-blockquote:rounded-r-xl prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:not-italic",

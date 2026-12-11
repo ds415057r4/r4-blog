@@ -32,8 +32,8 @@ function previewText(node: PreviewNode): string {
   return node.children.map(previewText).filter(Boolean).join(separator);
 }
 
-export function getTimelinePreview(content: string, markdown: boolean): string {
-  const text = (markdown ? previewText(parser.parse(content)) : content).trim();
+export function getTimelinePreview(content: string): string {
+  const text = previewText(parser.parse(content)).trim();
   let length = 0;
 
   for (const segment of segmenter.segment(text)) {

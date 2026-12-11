@@ -81,7 +81,6 @@ export function generateMarkdownExport(post: Post): {
     }
   }
 
-  lines.push(`display_mode: ${post.display_mode}`);
   lines.push(`status: ${post.status}`);
 
   if (post.tags.length > 0) {

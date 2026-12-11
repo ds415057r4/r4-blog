@@ -1,5 +1,4 @@
 export type SourceType = "text" | "youtube" | "twitter" | "github";
-export type DisplayMode = "short" | "long";
 export type PostStatus = "draft" | "published";
 
 export interface YouTubeMeta {
@@ -47,7 +46,6 @@ export interface Post {
   source_type: SourceType;
   source_url: string | null;
   source_meta: SourceMeta;
-  display_mode: DisplayMode;
   tags: string[];
   status: PostStatus;
   published_at: string | null;
@@ -61,7 +59,6 @@ export interface PostFormPayload {
   source_type: SourceType;
   source_url?: string | null;
   source_meta: SourceMeta;
-  display_mode: DisplayMode;
   tags: string[];
   status: PostStatus;
 }

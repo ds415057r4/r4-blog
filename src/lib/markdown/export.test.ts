@@ -17,7 +17,6 @@ describe("generateMarkdownExport", () => {
         title: "Sample Video",
         channelName: "Google",
       },
-      display_mode: "long",
       tags: ["nextjs", "youtube"],
       status: "published",
       published_at: "2026-12-10T11:30:00Z",
@@ -30,7 +29,7 @@ describe("generateMarkdownExport", () => {
     expect(filename).toBe("2026-12-10-quote-hello.md");
     expect(content).toContain('title: "Quote \\"Hello\\" & More"');
     expect(content).toContain("source_type: youtube");
-    expect(content).toContain("display_mode: long");
+    expect(content).not.toContain("display_mode:");
     expect(content).toContain('  video_id: "M7lc1UVf-VE"');
     expect(content).toContain('  - "nextjs"');
     expect(content).toContain("## Heading\n\nBody text.");

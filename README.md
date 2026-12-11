@@ -31,7 +31,7 @@ pnpm dev
 
 ### 3. 실제 Supabase 프로젝트 연결
 1. [Supabase](https://supabase.com/)에서 새 프로젝트를 생성합니다.
-2. Supabase Dashboard → **SQL Editor**에서 [`supabase/migrations/`](./supabase/migrations/)의 SQL을 번호순으로 한 번씩 실행합니다. `004`까지 적용한 프로젝트에서 시리즈 기능을 사용하려면 [`005_author_curated_series.sql`](./supabase/migrations/005_author_curated_series.sql)을 이어서 적용합니다.
+2. Supabase Dashboard → **SQL Editor**에서 [`supabase/migrations/`](./supabase/migrations/)의 SQL을 번호순으로 한 번씩 실행합니다. [`005`](./supabase/migrations/005_author_curated_series.sql)는 시리즈 기능을 추가하고, [`006`](./supabase/migrations/006_remove_post_display_mode.sql)은 기존 글의 표시 모드 컬럼을 제거합니다. 컬럼을 이미 삭제한 프로젝트에서는 `006`을 건너뛰어도 됩니다.
 3. Supabase Dashboard → **Authentication → Users**에서 소유자 계정을 만들거나 확인합니다. SQL Editor에서 아래 이메일을 해당 계정의 이메일로 바꿔 실행합니다. 데이터베이스는 이 계정의 Auth ID에 글 작성·수정·삭제와 이미지 업로드 권한을 부여합니다.
 
 ```sql

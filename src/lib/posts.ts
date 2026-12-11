@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from "./supabase/config";
 import { createServerSupabaseClient } from "./supabase/server";
 
 function toTimelinePost(post: Post): Post {
-  return { ...post, content: getTimelinePreview(post.content, post.display_mode === "long") };
+  return { ...post, content: getTimelinePreview(post.content) };
 }
 
 export interface TimelineQueryOptions {

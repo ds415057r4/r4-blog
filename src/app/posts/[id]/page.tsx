@@ -48,12 +48,11 @@ export default async function PostDetailPage({
     notFound();
   }
 
-  const isMarkdown = post.display_mode === "long";
   const displayTitle = getPostDisplayTitle(post);
   const showTitleHeading =
     post.source_type === "text" || Boolean(post.title?.trim());
   const readingMinutes = estimateReadingMinutes(post.content);
-  const headings = isMarkdown ? extractHeadings(post.content) : [];
+  const headings = extractHeadings(post.content);
   const publishedStr = formatDateTime(post.published_at || post.created_at);
 
   return (
@@ -144,16 +143,10 @@ export default async function PostDetailPage({
           </div>
         )}
 
-        {/* Body: Keep the original formatting of older plain-text posts */}
+        {/* Body */}
         {post.content.trim() ? (
           <div className="mt-7 border-t border-zinc-200/70 pt-7 dark:border-white/[0.08]">
-            {isMarkdown ? (
-              <MarkdownRenderer content={post.content} />
-            ) : (
-              <p className="whitespace-pre-wrap break-words text-[15.5px] leading-[1.85] text-zinc-800 dark:text-zinc-200">
-                {post.content}
-              </p>
-            )}
+            <MarkdownRenderer content={post.content} />
           </div>
         ) : (
           <p className="mt-7 border-t border-zinc-200/70 pt-7 text-sm text-zinc-500 dark:border-white/[0.08] dark:text-zinc-400">
