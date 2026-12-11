@@ -32,6 +32,7 @@
     --bg-canvas: #fafafc;
     --bg-surface: rgba(255, 255, 255, 0.94);
     --bg-surface-elevated: rgba(255, 255, 255, 0.98);
+    --bg-control-selected: color-mix(in srgb, var(--bg-surface-elevated) 92%, var(--text-primary));
     --border-hairline: rgba(15, 23, 42, 0.09);
     --text-primary: #0f172a;
     --text-secondary: #475569;
@@ -99,6 +100,31 @@
 }
 
 @layer components {
+  .source-pill-selected {
+    background-color: var(--bg-control-selected);
+    color: var(--text-primary);
+  }
+
+  .navigation-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-hairline);
+    border-radius: 9999px;
+    background-color: var(--bg-surface);
+    color: var(--text-secondary);
+  }
+
+  .navigation-control:is(:hover, :focus-visible) {
+    background-color: var(--bg-surface-elevated);
+    color: var(--text-primary);
+  }
+
+  .navigation-control[aria-current="page"] {
+    background-color: var(--bg-control-selected);
+    color: var(--text-primary);
+  }
+
   /* Ambient obsidian glow backdrop */
   .obsidian-ambient-glow {
     background:

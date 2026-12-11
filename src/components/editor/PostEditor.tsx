@@ -703,7 +703,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
         <div className="pointer-events-none fixed inset-x-0 top-16 z-50 sm:top-4 print:hidden">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <div className={cn(
-              "flex justify-center sm:ml-[6.25rem]",
+              "flex justify-center sm:ml-60",
               isDemo ? "sm:mr-[6.25rem]" : "sm:mr-[9.25rem]"
             )}>
               <motion.div
@@ -773,11 +773,12 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
                       <button
                         key={opt.type}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => handleSelectSource(opt.type)}
                         className={cn(
                           "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-all",
                           active
-                            ? "prismatic-border prismatic-border-always border-transparent bg-zinc-900 text-white shadow-sm dark:bg-white/[0.11] dark:text-zinc-50"
+                            ? "source-pill-selected prismatic-border prismatic-border-always border-transparent shadow-sm"
                             : "border-zinc-200/80 bg-white/70 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
                         )}
                       >

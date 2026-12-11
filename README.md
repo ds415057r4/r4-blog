@@ -8,6 +8,7 @@
 ## 주요 기능
 - **타임라인 피드 (`/`):** 출처 필터(`전체`/`글`/`YouTube`/`Twitter`/`GitHub`), 태그, 키워드 검색 지원
 - **본문 미리보기:** 타임라인에는 본문을 최대 세 줄로 표시합니다. 더 긴 글에는 말줄임표가 붙고, 상세 페이지에서 전체 본문을 읽을 수 있습니다.
+- **시리즈 (`/series`):** 작성자가 글을 묶고 회차 순서를 정합니다. 독자는 발행된 회차를 지정된 순서로 읽을 수 있습니다.
 - **출처별 자동 메타데이터 카드:**
   - **YouTube:** 심볼 + 영상 제목, 펼치기 토글로 인라인 `iframe` 영상 재생
   - **Twitter / X:** 작성자 프로필 아바타 + 이름/`@핸들` + 트윗 본문 (로딩 실패 시 이니셜 폴백)
@@ -30,7 +31,7 @@ pnpm dev
 
 ### 3. 실제 Supabase 프로젝트 연결
 1. [Supabase](https://supabase.com/)에서 새 프로젝트를 생성합니다.
-2. Supabase Dashboard → **SQL Editor**에서 [`supabase/migrations/`](./supabase/migrations/)의 SQL을 번호순으로 한 번씩 실행합니다. 이미 적용한 파일은 건너뛰고 `003_owner_and_image_privacy.sql`, `004_require_owner_mfa.sql`을 순서대로 적용합니다.
+2. Supabase Dashboard → **SQL Editor**에서 [`supabase/migrations/`](./supabase/migrations/)의 SQL을 번호순으로 한 번씩 실행합니다. `004`까지 적용한 프로젝트에서 시리즈 기능을 사용하려면 [`005_author_curated_series.sql`](./supabase/migrations/005_author_curated_series.sql)을 이어서 적용합니다.
 3. Supabase Dashboard → **Authentication → Users**에서 소유자 계정을 만들거나 확인합니다. SQL Editor에서 아래 이메일을 해당 계정의 이메일로 바꿔 실행합니다. 데이터베이스는 이 계정의 Auth ID에 글 작성·수정·삭제와 이미지 업로드 권한을 부여합니다.
 
 ```sql

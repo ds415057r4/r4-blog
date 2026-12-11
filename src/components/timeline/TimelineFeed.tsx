@@ -254,11 +254,12 @@ export function TimelineFeed({
               <button
                 key={tab.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSource(tab.key)}
                 className={cn(
                   "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
                   active
-                    ? "prismatic-border prismatic-border-always border-transparent bg-zinc-900 text-white dark:bg-white/[0.1] dark:text-zinc-50"
+                    ? "source-pill-selected prismatic-border prismatic-border-always border-transparent"
                     : "border-zinc-200/80 bg-white/75 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
                 )}
               >

@@ -1,0 +1,129 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { DEMO_POSTS } from "@/lib/demo-posts";
+import { sanitizePostgrestQuery } from "@/lib/posts";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPostDisplayTitle } from "@/lib/utils";
+import type { Post } from "@/types/post";
+import { isSeriesUuid, SERIES_POSTS_PAGE_SIZE, type SeriesDetail, type SeriesPost, type SeriesSummary } from "./model";
+
+const POST_FIELDS = "id, title, source_type, source_meta, status";
+const SERIES_FIELDS = "id, title, description";
+const READ_BATCH_SIZE = 200;
+
+type PostRow = Pick<Post, "id" | "title" | "source_type" | "source_meta" | "status">;
+type SeriesRow = Omit<SeriesDetail, "posts">;
+
+function toSeriesPost(post: PostRow): SeriesPost {
+  return { id: post.id, title: getPostDisplayTitle({ ...post, content: "" }), status: post.status };
+}
+
+const demoSeries: SeriesDetail = {
+  id: "demo-timeline",
+  title: "타임라인 블로그 만들기",
+  description: "타임라인의 구성과 소유자 권한을 설계한 기록입니다.",
+  version: 1,
+  posts: ["demo-long-architecture", "demo-long-github-repo"].flatMap((id) => {
+    const post = DEMO_POSTS.find((entry) => entry.id === id);
+    return post?.status === "published" ? [toSeriesPost(post)] : [];
+  }),
+};
+
+async function seriesReader(isOwner: boolean) {
+  const config = getSupabaseConfig();
+  if (!config) return null;
+  // A public page always reads with the anonymous role unless the app confirmed owner MFA.
+  if (!isOwner) {
+    return createClient(config.url, config.publishableKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+  }
+  return createServerSupabaseClient();
+}
+
+async function readBatches<Row>(
+  page: (start: number, end: number) => PromiseLike<{ data: Row[] | null; error: unknown }>
+): Promise<Row[]> {
+  const result: Row[] = [];
+  for (let start = 0; ; start += READ_BATCH_SIZE) {
+    const { data, error } = await page(start, start + READ_BATCH_SIZE - 1);
+    if (error) throw error;
+    if (!data) break;
+    result.push(...data);
+    if (data.length < READ_BATCH_SIZE) break;
+  }
+  return result;
+}
+
+export async function listSeries(isOwner: boolean): Promise<SeriesSummary[]> {
+  const reader = await seriesReader(isOwner);
+  if (!reader) {
+    const { id, title, description, posts } = demoSeries;
+    return [{ id, title, description, episodeCount: posts.length }];
+  }
+
+  const rows = await readBatches((start, end) => reader
+    .from("series")
+    .select(`${SERIES_FIELDS}, series_posts(count)`)
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(start, end)
+    .overrideTypes<(Omit<SeriesSummary, "episodeCount"> & { series_posts: { count: number }[] })[], { merge: false }>());
+
+  return rows.map(({ id, title, description, series_posts }) => ({
+    id, title, description, episodeCount: series_posts[0]?.count ?? 0,
+  }));
+}
+
+export async function readSeries(id: string, isOwner: boolean): Promise<SeriesDetail | null> {
+  const reader = await seriesReader(isOwner);
+  if (!reader) return id === demoSeries.id ? demoSeries : null;
+  if (!isSeriesUuid(id)) return null;
+
+  const { data, error } = await reader.from("series")
+    .select(`${SERIES_FIELDS}, version`)
+    .eq("id", id)
+    .maybeSingle()
+    .overrideTypes<SeriesRow, { merge: false }>();
+  if (error) throw error;
+  if (!data) return null;
+
+  const rows = await readBatches((start, end) => reader.from("series_posts")
+    .select(`post:posts!inner(${POST_FIELDS})`)
+    .eq("series_id", id)
+    .order("position")
+    .range(start, end)
+    .overrideTypes<{ post: PostRow }[], { merge: false }>());
+
+  return { ...data, posts: rows.map(({ post }) => toSeriesPost(post)) };
+}
+
+export async function listOwnerSeriesPosts(
+  client: SupabaseClient,
+  ownerId: string,
+  search: string,
+  offset: number
+) {
+  const cleaned = sanitizePostgrestQuery(search);
+  let query = client.from("posts")
+    .select(POST_FIELDS)
+    .eq("author_id", ownerId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + SERIES_POSTS_PAGE_SIZE);
+
+  if (cleaned) {
+    query = query.or(
+      `title.ilike.%${cleaned}%,source_url.ilike.%${cleaned}%,source_meta->>title.ilike.%${cleaned}%,source_meta->>tweetText.ilike.%${cleaned}%`
+    );
+  }
+
+  const { data, error } = await query.overrideTypes<PostRow[], { merge: false }>();
+  if (error) throw error;
+
+  const rows = data ?? [];
+  return {
+    posts: rows.slice(0, SERIES_POSTS_PAGE_SIZE).map(toSeriesPost),
+    nextOffset: rows.length > SERIES_POSTS_PAGE_SIZE ? offset + SERIES_POSTS_PAGE_SIZE : null,
+  };
+}

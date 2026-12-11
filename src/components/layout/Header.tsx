@@ -1,16 +1,21 @@
 "use client";
 
-import { Home, Info, LogIn, LogOut, Moon, PenSquare, Sun } from "lucide-react";
+import { Home, Info, ListOrdered, LogIn, LogOut, Moon, PenSquare, Sun } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cn } from "@/lib/utils";
 
-const FLOATING_ICON_BTN_CLASS =
-  "inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200/80 bg-white/75 text-zinc-600 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.12)] backdrop-blur-xl transition hover:border-zinc-300 hover:bg-white/90 hover:text-zinc-900 dark:border-white/[0.12] dark:bg-[#0b0d12]/70 dark:text-zinc-300 dark:shadow-[0_10px_30px_-8px_rgba(0,0,0,0.75)] dark:hover:border-white/25 dark:hover:bg-[#0b0d12]/85 dark:hover:text-zinc-100";
+const FLOATING_CONTROL_CLASS = "navigation-control shrink-0 shadow-sm backdrop-blur-xl transition-colors";
+const FLOATING_ICON_BTN_CLASS = `${FLOATING_CONTROL_CLASS} size-8 sm:size-10`;
+const PAGE_LINKS = [
+  { href: "/", label: "홈", icon: Home },
+  { href: "/series", label: "시리즈", icon: ListOrdered },
+  { href: "/about", label: "소개", icon: Info },
+] as const;
 
 interface HeaderProps {
   siteTitle: string;
@@ -24,6 +29,7 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
   const [visible, setVisible] = useState(true);
   const lastScrollYRef = useRef(0);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     setMounted(true);
@@ -74,29 +80,31 @@ export function Header({ siteTitle, isOwner }: HeaderProps) {
         visible ? "translate-y-0 opacity-100" : "-translate-y-20 opacity-0"
       )}
     >
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
-        <div
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
+        <nav
+          aria-label="주요 메뉴"
           className={cn(
-            "flex items-center gap-2",
+            "flex flex-wrap items-center gap-1 sm:gap-2",
             visible ? "pointer-events-auto" : "pointer-events-none"
           )}
         >
-          <Link
-            href="/"
-            title={siteTitle}
-            aria-label={`${siteTitle} 홈`}
-            className={FLOATING_ICON_BTN_CLASS}
-          >
-            <Home className="h-4 w-4" />
-          </Link>
-          <Link href="/about" title="소개" aria-label="소개" className={FLOATING_ICON_BTN_CLASS}>
-            <Info className="h-4 w-4" />
-          </Link>
-        </div>
+          {PAGE_LINKS.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              title={href === "/" ? siteTitle : undefined}
+              aria-current={pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)) ? "page" : undefined}
+              className={cn(FLOATING_CONTROL_CLASS, "h-8 gap-1 px-1.5 text-xs font-medium whitespace-nowrap sm:h-10 sm:gap-1.5 sm:px-3")}
+            >
+              <Icon aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
+              {label}
+            </Link>
+          ))}
+        </nav>
 
         <div
           className={cn(
-            "flex items-center gap-2",
+            "ml-auto flex items-center gap-1 sm:gap-2",
             visible ? "pointer-events-auto" : "pointer-events-none"
           )}
         >

@@ -25,7 +25,7 @@ export interface TimelineQueryResult {
   isDemo: boolean;
 }
 
-function sanitizePostgrestQuery(raw: string): string {
+export function sanitizePostgrestQuery(raw: string): string {
   // Remove characters that could break PostgREST `.or()` filter syntax
   return raw.replace(/[,%()'"\\]/g, " ").trim().slice(0, 80);
 }
