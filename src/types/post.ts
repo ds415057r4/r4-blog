@@ -1,5 +1,6 @@
 export type SourceType = "text" | "youtube" | "twitter" | "github";
 export type PostStatus = "draft" | "published";
+export type SeriesEpisodeFormat = "short" | "long";
 
 export interface YouTubeMeta {
   videoId: string;
@@ -51,6 +52,7 @@ export interface Post {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  series_format?: SeriesEpisodeFormat | null;
 }
 
 export interface PostFormPayload {

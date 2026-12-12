@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPostById } from "@/lib/posts";
+import { isSeriesEpisodeFormat } from "@/lib/series/model";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   createServerSupabaseClient,
@@ -74,6 +75,10 @@ export async function PATCH(
   }
 
   const sourceType = body.source_type as SourceType;
+  const seriesFormat = body.series_format;
+  if (seriesFormat !== undefined && !isSeriesEpisodeFormat(seriesFormat)) {
+    return NextResponse.json({ error: "하위 글의 단문·장문 구분을 확인해 주세요." }, { status: 400 });
+  }
   const status = (body.status as PostStatus) || "published";
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
@@ -139,12 +144,16 @@ export async function PATCH(
       tags,
       status,
       published_at: publishedAt,
+      ...(seriesFormat !== undefined && { series_format: seriesFormat }),
     })
     .eq("id", id)
     .eq("author_id", user.id)
     .select("*")
     .single();
 
+  if (error?.code === "22023") {
+    return NextResponse.json({ error: "단문·장문 구분은 시리즈의 하위 글에서만 바꿀 수 있습니다." }, { status: 409 });
+  }
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

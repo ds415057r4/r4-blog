@@ -29,7 +29,8 @@ const demoSeries: SeriesDetail = {
   description: "타임라인의 구성과 소유자 권한을 설계한 기록입니다.",
   version: 1,
   root: demoPost("demo-long-architecture"),
-  posts: ["demo-long-github-repo"].map(demoPost).filter((post) => post !== null),
+  posts: ["demo-long-github-repo"].map(demoPost).filter((post) => post !== null)
+    .map((post) => ({ ...post, format: "long" })),
 };
 
 async function seriesReader(isOwner: boolean) {
@@ -93,22 +94,22 @@ export async function readSeries(id: string, isOwner: boolean): Promise<SeriesDe
   if (!data) return null;
 
   const rows = await readBatches((start, end) => reader.from("series_posts")
-    .select(`post:posts!inner(${POST_FIELDS})`)
+    .select(`post:posts!inner(${POST_FIELDS}, series_format)`)
     .eq("series_id", id)
     .order("position")
     .range(start, end)
-    .overrideTypes<{ post: PostRow }[], { merge: false }>());
+    .overrideTypes<{ post: PostRow & Pick<Post, "series_format"> }[], { merge: false }>());
 
   return {
     ...data,
     root: data.root ? toSeriesPost(data.root) : null,
-    posts: rows.map(({ post }) => toSeriesPost(post)),
+    posts: rows.map(({ post }) => ({ ...toSeriesPost(post), format: post.series_format ?? "long" })),
   };
 }
 
-export async function canCreateSeriesChild(postId: string): Promise<boolean> {
+export async function hasSeriesMembership(postId: string): Promise<boolean | null> {
   const client = await createServerSupabaseClient();
-  if (!client) return false;
+  if (!client) return null;
 
   const { data, error } = await client.from("series_posts")
     .select("post_id")
@@ -116,7 +117,11 @@ export async function canCreateSeriesChild(postId: string): Promise<boolean> {
     .limit(1)
     .maybeSingle();
 
-  return !error && !data;
+  return error ? null : Boolean(data);
+}
+
+export async function canCreateSeriesChild(postId: string): Promise<boolean> {
+  return (await hasSeriesMembership(postId)) === false;
 }
 
 export async function listOwnerSeriesPosts(

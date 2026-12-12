@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { PostEditor } from "@/components/editor/PostEditor";
 import { getPostById } from "@/lib/posts";
+import { hasSeriesMembership } from "@/lib/series/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 
@@ -24,5 +25,9 @@ export default async function EditPostPage({
     notFound();
   }
 
-  return <PostEditor mode="edit" initialPost={post} isDemo={isDemo} />;
+  const episodeFormat = !isDemo && (await hasSeriesMembership(id))
+    ? post.series_format ?? "long"
+    : undefined;
+
+  return <PostEditor key={post.id} mode="edit" initialPost={post} isDemo={isDemo} episodeFormat={episodeFormat} />;
 }

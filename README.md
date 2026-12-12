@@ -60,6 +60,8 @@ GITHUB_TOKEN=
 
 글 상세에서 `하위 콘텐츠 만들기`를 사용하려면 [`009_create_series_child.sql`](./supabase/migrations/009_create_series_child.sql)을 이어서 적용합니다.
 
+하위 글의 단문·장문 구분과 `장문만 보기`를 사용하려면 새 앱을 배포하기 전에 [`010_series_episode_formats.sql`](./supabase/migrations/010_series_episode_formats.sql)을 적용합니다.
+
 첨부 파일은 비공개 `post-images` 버킷에 보관됩니다. 발행된 글이 참조하는 이미지만 방문자에게 표시됩니다. 기존 블로그 글은 이전 Supabase 이미지 링크를 자동으로 변환합니다. 이미 배포하거나 내보낸 문서에 남은 직접 다운로드 URL은 링크를 새 블로그 이미지 주소로 바꾸거나 Markdown을 다시 내보내야 합니다.
 
 ## 검증 명령

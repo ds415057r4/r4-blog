@@ -1,3 +1,5 @@
+import type { SeriesEpisodeFormat } from "@/types/post";
+
 export const SERIES_TITLE_LIMIT = 120;
 export const SERIES_DESCRIPTION_LIMIT = 1200;
 export const SERIES_POSTS_PAGE_SIZE = 20;
@@ -18,7 +20,7 @@ export interface SeriesSummary {
 
 export interface SeriesDetail extends Omit<SeriesSummary, "episodeCount"> {
   version: number;
-  posts: SeriesPost[];
+  posts: Array<SeriesPost & { format: SeriesEpisodeFormat }>;
 }
 
 export interface SeriesInput {
@@ -32,4 +34,7 @@ export interface SeriesInput {
 
 export function isSeriesUuid(value: unknown): value is string {
   return typeof value === "string" && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
+}
+export function isSeriesEpisodeFormat(value: unknown): value is SeriesEpisodeFormat {
+  return value === "short" || value === "long";
 }

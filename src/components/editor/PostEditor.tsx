@@ -44,6 +44,7 @@ import type {
   MetadataResponse,
   Post,
   PostStatus,
+  SeriesEpisodeFormat,
   SourceMeta,
   SourceType,
 } from "@/types/post";
@@ -53,6 +54,7 @@ interface PostEditorProps {
   initialPost?: Post;
   isDemo: boolean;
   seriesRoot?: { id: string; title: string };
+  episodeFormat?: SeriesEpisodeFormat;
 }
 
 type EditorStep = 1 | 2;
@@ -292,7 +294,7 @@ function ManualMetaEditor({
   );
 }
 
-export function PostEditor({ mode, initialPost, isDemo, seriesRoot }: PostEditorProps) {
+export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeFormat }: PostEditorProps) {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -302,6 +304,8 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot }: PostEditor
   const childIdRef = useRef<string | null>(null);
 
   const [step, setStep] = useState<EditorStep>(mode === "edit" ? 2 : 1);
+  const [seriesFormat, setSeriesFormat] = useState(episodeFormat ?? "long");
+  const isSeriesEpisode = Boolean(seriesRoot || episodeFormat);
   const [direction, setDirection] = useState<1 | -1>(1);
 
   const [sourceType, setSourceType] = useState<SourceType>(
@@ -637,6 +641,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot }: PostEditor
           tags: pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags,
           status: targetStatus,
           ...(seriesRoot && { series_root_id: seriesRoot.id, series_child_id: childIdRef.current }),
+          ...(isSeriesEpisode && { series_format: seriesFormat }),
         }),
       });
 
@@ -757,6 +762,25 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot }: PostEditor
         <p className="text-sm text-(--text-secondary)">
           기준 글 · <Link href={`/posts/${seriesRoot.id}`} className="wrap-break-word font-medium text-(--text-primary) hover:underline">{seriesRoot.title}</Link>
         </p>
+      )}
+      {isSeriesEpisode && step === 2 && (
+        <div role="group" aria-label="하위 글 유형" className="mt-2 flex items-center justify-end gap-2">
+          <span className="text-xs text-(--text-secondary)">하위 글 유형</span>
+          <div className="flex items-center gap-1 rounded-full border border-(--border-hairline) bg-(--bg-surface) p-1">
+            {(["short", "long"] as const).map((format) => (
+              <button
+                key={format}
+                type="button"
+                aria-pressed={format === seriesFormat}
+                disabled={saving !== null}
+                onClick={() => setSeriesFormat(format)}
+                className="navigation-control min-h-8 px-3 text-xs aria-pressed:bg-(--bg-control-selected) aria-pressed:text-(--text-primary)"
+              >
+                {format === "short" ? "단문" : "장문"}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="relative -mx-1 flex flex-1 flex-col overflow-x-clip px-1 py-1">

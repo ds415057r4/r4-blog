@@ -78,11 +78,11 @@ describe("writes to a posts table without display_mode", () => {
   });
 });
 
-describe("creates a post attached to a series", () => {
+describe("writes series episode formats", () => {
   const rootId = "00000000-0000-4000-8000-000000000001";
   const childId = "00000000-0000-4000-8000-000000000002";
 
-  function childRequest(root: string) {
+  function childRequest(root: string, format?: string) {
     return new Request("https://blog.example/api/posts", {
       method: "POST",
       body: JSON.stringify({
@@ -92,14 +92,15 @@ describe("creates a post attached to a series", () => {
         status: "draft",
         series_root_id: root,
         series_child_id: childId,
+        series_format: format,
       }),
     });
   }
 
-  it("uses the atomic RPC instead of inserting a standalone draft", async () => {
+  it.each([[undefined, "long"], ["short", "short"]])("creates a child with format %s", async (format, expected) => {
     fetchDatabase.mockResolvedValueOnce(Response.json({ id: childId, status: "draft" }));
 
-    const response = await POST(childRequest(rootId));
+    const response = await POST(childRequest(rootId, format));
 
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ post: { id: childId, status: "draft" } });
@@ -109,6 +110,7 @@ describe("creates a post attached to a series", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({
       p_root_id: rootId,
       p_child_id: childId,
+      p_series_format: expected,
       p_post: { title: "후속 글", content: "본문", status: "draft" },
     });
   });
@@ -116,5 +118,20 @@ describe("creates a post attached to a series", () => {
   it("rejects invalid root IDs without writing to the database", async () => {
     expect((await POST(childRequest("invalid"))).status).toBe(400);
     expect(fetchDatabase).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid formats without writing to the database", async () => {
+    expect((await POST(childRequest(rootId, "note"))).status).toBe(400);
+    expect(fetchDatabase).not.toHaveBeenCalled();
+  });
+
+  it("sends an episode format on update only when supplied", async () => {
+    const request = new Request(`https://blog.example/api/posts/${post.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title: "후속 글", content: "본문", source_type: "text", status: "draft", series_format: "short" }),
+    });
+    const response = await PATCH(request, { params: Promise.resolve({ id: post.id }) });
+    expect(response.status).toBe(200);
+    expect(JSON.parse(String(fetchDatabase.mock.calls[1][1]?.body))).toMatchObject({ series_format: "short" });
   });
 });

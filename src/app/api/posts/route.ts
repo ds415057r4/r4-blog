@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { TIMELINE_PAGE_SIZE } from "@/lib/constants";
 import { getTimelinePosts } from "@/lib/posts";
-import { isSeriesUuid } from "@/lib/series/model";
+import { isSeriesEpisodeFormat, isSeriesUuid } from "@/lib/series/model";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   createServerSupabaseClient,
@@ -79,9 +79,13 @@ export async function POST(request: Request) {
   const sourceType = body.source_type as SourceType;
   const rootId = body.series_root_id;
   const childId = body.series_child_id;
+  const seriesFormat = body.series_format;
   const creatingChild = rootId !== undefined || childId !== undefined;
   if (creatingChild && (!isSeriesUuid(rootId) || !isSeriesUuid(childId))) {
     return NextResponse.json({ error: "하위 콘텐츠의 기준 글을 확인해 주세요." }, { status: 400 });
+  }
+  if (seriesFormat !== undefined && (!creatingChild || !isSeriesEpisodeFormat(seriesFormat))) {
+    return NextResponse.json({ error: "하위 글의 단문·장문 구분을 확인해 주세요." }, { status: 400 });
   }
   const status = (body.status as PostStatus) || "published";
   const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -165,6 +169,7 @@ export async function POST(request: Request) {
       p_root_id: rootId,
       p_child_id: childId,
       p_post: post,
+      p_series_format: seriesFormat ?? "long",
     }).single();
 
     if (error?.code === "P0002") {

@@ -7,11 +7,23 @@ import { getSessionUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function SeriesDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SeriesDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ view?: string | string[] }>;
+}) {
   const { id } = await params;
+  const { view } = await searchParams;
+  const longOnly = view === "long";
   const { isOwner } = await getSessionUser();
   const series = await readSeries(id, isOwner);
   if (!series) notFound();
+  const seriesPath = `/series/${series.id}`;
+  const episodes = series.posts
+    .map((post, index) => ({ post, number: index + 1 }))
+    .filter(({ post }) => !longOnly || post.format === "long");
 
   return (
     <article className="mx-auto max-w-2xl space-y-6 py-8">
@@ -49,18 +61,29 @@ export default async function SeriesDetailPage({ params }: { params: Promise<{ i
         </Link>
       )}
 
-      <h2 className="font-semibold text-(--text-primary)">하위 글</h2>
-      {series.posts.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold text-(--text-primary)">하위 글</h2>
+        <nav aria-label="하위 글 보기" className="flex gap-1">
+          <Link href={seriesPath} aria-current={!longOnly ? "page" : undefined} scroll={false} className={SERIES_ACTION_CLASS}>
+            전체
+          </Link>
+          <Link href={`${seriesPath}?view=long`} aria-current={longOnly ? "page" : undefined} scroll={false} className={SERIES_ACTION_CLASS}>
+            장문만 보기
+          </Link>
+        </nav>
+      </div>
+      {episodes.length === 0 ? (
         <p className="glass-card glass-card-static rounded-3xl p-6 text-sm text-(--text-secondary)">
-          아직 표시할 하위 글이 없습니다.
+          {longOnly ? "아직 표시할 장문 하위 글이 없습니다." : "아직 표시할 하위 글이 없습니다."}
         </p>
       ) : (
         <ol className="glass-card glass-card-static divide-y divide-(--border-hairline) rounded-3xl px-4 sm:px-6">
-          {series.posts.map((post, index) => (
+          {episodes.map(({ post, number }) => (
             <li key={post.id}>
               <Link href={`/posts/${post.id}`} className="flex items-center gap-3 py-4 text-sm text-(--text-primary) hover:underline">
-                <span className="shrink-0 font-mono text-xs text-(--text-secondary)">{index + 1}화</span>
+                <span className="shrink-0 font-mono text-xs text-(--text-secondary)">{number}화</span>
                 <span className="min-w-0 flex-1 wrap-break-word font-medium">{post.title}</span>
+                <span className="shrink-0 text-xs text-(--text-secondary)">{post.format === "short" ? "단문" : "장문"}</span>
                 {post.status === "draft" && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-300">임시저장</span>}
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--text-muted)" />
               </Link>

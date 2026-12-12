@@ -21,7 +21,7 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
   const [description, setDescription] = useState(series?.description ?? "");
   const [root, setRoot] = useState<SeriesPost | null>(series?.root ?? null);
   const [selectingRoot, setSelectingRoot] = useState(!series?.root);
-  const [posts, setPosts] = useState(series?.posts ?? []);
+  const [posts, setPosts] = useState<SeriesPost[]>(series?.posts ?? []);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [candidates, setCandidates] = useState("posts" in initialCandidates ? initialCandidates.posts : []);
