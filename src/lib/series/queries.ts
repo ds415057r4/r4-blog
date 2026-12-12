@@ -8,14 +8,19 @@ import type { Post } from "@/types/post";
 import { isSeriesUuid, SERIES_POSTS_PAGE_SIZE, type SeriesDetail, type SeriesPost, type SeriesSummary } from "./model";
 
 const POST_FIELDS = "id, title, source_type, source_meta, status";
-const SERIES_FIELDS = "id, title, description";
+const SERIES_FIELDS = `id, title, description, root:posts!series_root_post_id_fkey(${POST_FIELDS})`;
 const READ_BATCH_SIZE = 200;
 
 type PostRow = Pick<Post, "id" | "title" | "source_type" | "source_meta" | "status">;
-type SeriesRow = Omit<SeriesDetail, "posts">;
+type SeriesRow = Omit<SeriesDetail, "posts" | "root"> & { root: PostRow | null };
 
 function toSeriesPost(post: PostRow): SeriesPost {
   return { id: post.id, title: getPostDisplayTitle({ ...post, content: "" }), status: post.status };
+}
+
+function demoPost(id: string): SeriesPost | null {
+  const post = DEMO_POSTS.find((entry) => entry.id === id && entry.status === "published");
+  return post ? toSeriesPost(post) : null;
 }
 
 const demoSeries: SeriesDetail = {
@@ -23,10 +28,8 @@ const demoSeries: SeriesDetail = {
   title: "타임라인 블로그 만들기",
   description: "타임라인의 구성과 소유자 권한을 설계한 기록입니다.",
   version: 1,
-  posts: ["demo-long-architecture", "demo-long-github-repo"].flatMap((id) => {
-    const post = DEMO_POSTS.find((entry) => entry.id === id);
-    return post?.status === "published" ? [toSeriesPost(post)] : [];
-  }),
+  root: demoPost("demo-long-architecture"),
+  posts: ["demo-long-github-repo"].map(demoPost).filter((post) => post !== null),
 };
 
 async function seriesReader(isOwner: boolean) {
@@ -58,8 +61,8 @@ async function readBatches<Row>(
 export async function listSeries(isOwner: boolean): Promise<SeriesSummary[]> {
   const reader = await seriesReader(isOwner);
   if (!reader) {
-    const { id, title, description, posts } = demoSeries;
-    return [{ id, title, description, episodeCount: posts.length }];
+    const { id, title, description, root, posts } = demoSeries;
+    return [{ id, title, description, root, episodeCount: posts.length }];
   }
 
   const rows = await readBatches((start, end) => reader
@@ -68,10 +71,11 @@ export async function listSeries(isOwner: boolean): Promise<SeriesSummary[]> {
     .order("updated_at", { ascending: false })
     .order("id", { ascending: false })
     .range(start, end)
-    .overrideTypes<(Omit<SeriesSummary, "episodeCount"> & { series_posts: { count: number }[] })[], { merge: false }>());
+    .overrideTypes<(Omit<SeriesRow, "version"> & { series_posts: { count: number }[] })[], { merge: false }>());
 
-  return rows.map(({ id, title, description, series_posts }) => ({
-    id, title, description, episodeCount: series_posts[0]?.count ?? 0,
+  return rows.map(({ id, title, description, root, series_posts }) => ({
+    id, title, description, root: root ? toSeriesPost(root) : null,
+    episodeCount: series_posts[0]?.count ?? 0,
   }));
 }
 
@@ -95,7 +99,11 @@ export async function readSeries(id: string, isOwner: boolean): Promise<SeriesDe
     .range(start, end)
     .overrideTypes<{ post: PostRow }[], { merge: false }>());
 
-  return { ...data, posts: rows.map(({ post }) => toSeriesPost(post)) };
+  return {
+    ...data,
+    root: data.root ? toSeriesPost(data.root) : null,
+    posts: rows.map(({ post }) => toSeriesPost(post)),
+  };
 }
 
 export async function listOwnerSeriesPosts(

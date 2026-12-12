@@ -12,6 +12,7 @@ export interface SeriesSummary {
   id: string;
   title: string;
   description: string;
+  root: SeriesPost | null;
   episodeCount: number;
 }
 
@@ -25,6 +26,7 @@ export interface SeriesInput {
   version: number | null;
   title: string;
   description: string;
+  rootPostId: string;
   postIds: string[];
 }
 

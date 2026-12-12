@@ -19,6 +19,8 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
   const router = useRouter();
   const [title, setTitle] = useState(series?.title ?? "");
   const [description, setDescription] = useState(series?.description ?? "");
+  const [root, setRoot] = useState<SeriesPost | null>(series?.root ?? null);
+  const [selectingRoot, setSelectingRoot] = useState(!series?.root);
   const [posts, setPosts] = useState(series?.posts ?? []);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
@@ -73,9 +75,19 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
     setPosts((current) => current.some((selected) => selected.id === post.id) ? current : [...current, post]);
   };
 
+  const selectRoot = (post: SeriesPost) => {
+    setRoot(post);
+    setPosts((current) => current.filter((entry) => entry.id !== post.id));
+    setSelectingRoot(false);
+  };
+
   const handleSave = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
+    if (!root) {
+      setSaveError("기준 글을 선택해 주세요.");
+      return;
+    }
     setSaveError("");
     startSave(async () => {
       try {
@@ -84,6 +96,7 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
           version: series?.version ?? null,
           title,
           description,
+          rootPostId: root.id,
           postIds: posts.map((post) => post.id),
         });
         if ("error" in result) {
@@ -105,7 +118,7 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
         </h1>
         <div className="flex items-center gap-2">
           <Link href={backPath} className={SERIES_ACTION_CLASS}>취소</Link>
-          <button form="series-details" type="submit" disabled={saving || !title.trim()} className={SERIES_ACTION_CLASS}>
+          <button form="series-details" type="submit" disabled={saving || !root || !title.trim()} className={SERIES_ACTION_CLASS}>
             {saving ? "저장 중…" : "저장"}
           </button>
         </div>
@@ -128,7 +141,16 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass-card glass-card-static min-w-0 space-y-3 rounded-3xl p-5">
-          <h2 className="font-semibold text-(--text-primary)">회차 순서</h2>
+          <div className="space-y-2 border-b border-(--border-hairline) pb-3">
+            <h2 className="font-semibold text-(--text-primary)">기준 글</h2>
+            <p className="wrap-break-word text-sm text-(--text-secondary)">
+              {root?.title ?? "글 목록에서 기준 글을 선택해 주세요."}
+            </p>
+            {root?.status === "draft" && (
+              <p className="text-xs text-(--text-muted)">기준 글을 발행하면 시리즈가 공개됩니다.</p>
+            )}
+          </div>
+          <h2 className="font-semibold text-(--text-primary)">하위 글 순서</h2>
           {posts.length === 0 ? (
             <p className="text-sm text-(--text-secondary)">추가한 글이 여기에 표시됩니다.</p>
           ) : (
@@ -161,12 +183,19 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
         </section>
 
         <section className="glass-card glass-card-static min-w-0 space-y-3 rounded-3xl p-5">
-          <h2 className="font-semibold text-(--text-primary)">글 추가</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-(--text-primary)">{selectingRoot ? "기준 글 선택" : "하위 글 추가"}</h2>
+            {root && (
+              <button type="button" disabled={saving} onClick={() => setSelectingRoot(!selectingRoot)} className={SERIES_ACTION_CLASS}>
+                {selectingRoot ? "기준 글 변경 취소" : "기준 글 변경"}
+              </button>
+            )}
+          </div>
           <form className="flex gap-2" onSubmit={(event) => {
             event.preventDefault();
             loadCandidates(searchInput, 0);
           }}>
-            <input type="search" aria-label="추가할 글 검색" placeholder="글 제목 또는 출처 검색"
+            <input type="search" aria-label="시리즈에 사용할 글 검색" placeholder="글 제목 또는 출처 검색"
               value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
               className={`min-w-0 ${SERIES_FIELD_CLASS}`} />
             <button type="submit" aria-label="검색" disabled={searching} className={SERIES_ACTION_CLASS}>
@@ -179,19 +208,25 @@ export function SeriesEditor({ series, initialCandidates }: SeriesEditorProps) {
             <p className="text-sm text-(--text-secondary)">조건에 맞는 글이 없습니다.</p>
           )}
           <ul className="divide-y divide-(--border-hairline)" aria-busy={searching}>
-            {candidates.map((post) => (
-              <li key={post.id} className="flex items-center gap-2 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="wrap-break-word text-sm text-(--text-primary)">{post.title}</p>
-                  {post.status === "draft" && <span className="text-xs text-amber-700 dark:text-amber-300">임시저장</span>}
-                </div>
-                <button type="button" onClick={() => addPost(post)} aria-label={`${post.title} 추가`}
-                  disabled={saving || selectedIds.has(post.id)} className={SERIES_ACTION_CLASS}>
-                  {!selectedIds.has(post.id) && <Plus aria-hidden="true" className="size-4" />}
-                  {selectedIds.has(post.id) ? "추가됨" : "추가"}
-                </button>
-              </li>
-            ))}
+            {candidates.map((post) => {
+              const isRoot = root?.id === post.id;
+              const isSelected = selectedIds.has(post.id);
+              const buttonLabel = isRoot ? "기준 글" : selectingRoot ? "선택" : isSelected ? "추가됨" : "추가";
+              return (
+                <li key={post.id} className="flex items-center gap-2 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="wrap-break-word text-sm text-(--text-primary)">{post.title}</p>
+                    {post.status === "draft" && <span className="text-xs text-amber-700 dark:text-amber-300">임시저장</span>}
+                  </div>
+                  <button type="button" onClick={() => selectingRoot ? selectRoot(post) : addPost(post)}
+                    aria-label={`${post.title} ${buttonLabel}`}
+                    disabled={saving || isRoot || (!selectingRoot && isSelected)} className={SERIES_ACTION_CLASS}>
+                    {buttonLabel === "추가" && <Plus aria-hidden="true" className="size-4" />}
+                    {buttonLabel}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {nextOffset !== null && (
             <button type="button" disabled={searching} onClick={() => loadCandidates(activeSearch, nextOffset)}

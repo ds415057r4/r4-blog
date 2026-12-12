@@ -39,7 +39,11 @@ export default async function SeriesPage() {
                   {entry.description && (
                     <p className="line-clamp-2 wrap-break-word text-sm text-(--text-secondary)">{entry.description}</p>
                   )}
-                  <p className="text-xs text-(--text-secondary)">{entry.episodeCount}편</p>
+                  {entry.root && <p className="line-clamp-1 wrap-break-word text-xs text-(--text-secondary)">기준 글 · {entry.root.title}</p>}
+                  <p className="text-xs text-(--text-secondary)">
+                    하위 글 {entry.episodeCount}편
+                    {entry.root?.status !== "published" && " · 비공개"}
+                  </p>
                 </div>
                 <ChevronRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-(--text-muted)" />
               </Link>

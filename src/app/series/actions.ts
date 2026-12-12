@@ -29,7 +29,9 @@ export async function saveSeries(input: SeriesInput) {
   if (!isOwner) return { error: OWNER_REQUIRED } as const;
   if (
     !input || typeof input.title !== "string" || typeof input.description !== "string" ||
+    !isSeriesUuid(input.rootPostId) ||
     !Array.isArray(input.postIds) || !input.postIds.every(isSeriesUuid) ||
+    input.postIds.includes(input.rootPostId) ||
     new Set(input.postIds).size !== input.postIds.length ||
     (input.id !== null && (!isSeriesUuid(input.id) || !Number.isSafeInteger(input.version) || !input.version || input.version < 1))
   ) {
@@ -50,6 +52,7 @@ export async function saveSeries(input: SeriesInput) {
     p_expected_version: input.version,
     p_title: title,
     p_description: description,
+    p_root_post_id: input.rootPostId,
     p_post_ids: input.postIds,
   });
 
