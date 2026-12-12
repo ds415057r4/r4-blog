@@ -12,6 +12,7 @@ import {
   extractHeadings,
 } from "@/lib/markdown/reading-time";
 import { getPostById } from "@/lib/posts";
+import { canCreateSeriesChild } from "@/lib/series/queries";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatDateTime, getPostDisplayTitle } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export default async function PostDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { isOwner } = await getSessionUser();
+  const { user, isOwner } = await getSessionUser();
   const { post, isDemo } = await getPostById(id, isOwner);
 
   if (!post) {
@@ -54,6 +55,8 @@ export default async function PostDetailPage({
   const readingMinutes = estimateReadingMinutes(post.content);
   const headings = extractHeadings(post.content);
   const publishedStr = formatDateTime(post.published_at || post.created_at);
+  const canCreateChild =
+    isOwner && user?.id === post.author_id && await canCreateSeriesChild(post.id);
 
   return (
     <div className="w-full space-y-6">
@@ -113,13 +116,13 @@ export default async function PostDetailPage({
           </div>
         </div>
 
-        {/* Owner-Only Action Bar (PDF / .md / Edit / Delete) */}
         {(isOwner || isDemo) && (
           <div className="mt-4">
             <PostDetailActions
               postId={post.id}
               isOwner={isOwner}
               isDemo={isDemo}
+              canCreateChild={canCreateChild}
             />
           </div>
         )}

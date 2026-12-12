@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -51,6 +52,7 @@ interface PostEditorProps {
   mode: "create" | "edit";
   initialPost?: Post;
   isDemo: boolean;
+  seriesRoot?: { id: string; title: string };
 }
 
 type EditorStep = 1 | 2;
@@ -290,13 +292,14 @@ function ManualMetaEditor({
   );
 }
 
-export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
+export function PostEditor({ mode, initialPost, isDemo, seriesRoot }: PostEditorProps) {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
+  const childIdRef = useRef<string | null>(null);
 
   const [step, setStep] = useState<EditorStep>(mode === "edit" ? 2 : 1);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -620,6 +623,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
           ? `/api/posts/${initialPost.id}`
           : "/api/posts";
       const method = mode === "edit" ? "PATCH" : "POST";
+      if (seriesRoot) childIdRef.current ??= crypto.randomUUID();
 
       const res = await fetch(endpoint, {
         method,
@@ -632,6 +636,7 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
           source_meta: isTextSource ? {} : sourceMeta,
           tags: pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags,
           status: targetStatus,
+          ...(seriesRoot && { series_root_id: seriesRoot.id, series_child_id: childIdRef.current }),
         }),
       });
 
@@ -747,6 +752,11 @@ export function PostEditor({ mode, initialPost, isDemo }: PostEditorProps) {
             데모 미리보기
           </span>
         </div>
+      )}
+      {seriesRoot && (
+        <p className="text-sm text-(--text-secondary)">
+          기준 글 · <Link href={`/posts/${seriesRoot.id}`} className="wrap-break-word font-medium text-(--text-primary) hover:underline">{seriesRoot.title}</Link>
+        </p>
       )}
 
       <div className="relative -mx-1 flex flex-1 flex-col overflow-x-clip px-1 py-1">

@@ -106,6 +106,19 @@ export async function readSeries(id: string, isOwner: boolean): Promise<SeriesDe
   };
 }
 
+export async function canCreateSeriesChild(postId: string): Promise<boolean> {
+  const client = await createServerSupabaseClient();
+  if (!client) return false;
+
+  const { data, error } = await client.from("series_posts")
+    .select("post_id")
+    .eq("post_id", postId)
+    .limit(1)
+    .maybeSingle();
+
+  return !error && !data;
+}
+
 export async function listOwnerSeriesPosts(
   client: SupabaseClient,
   ownerId: string,

@@ -40,7 +40,7 @@ export async function proxy(request: NextRequest) {
   if (isProtectedRoute && (error || (await getOwnerAccess(supabase.auth, user)) !== "owner")) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", pathname);
+    loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
     const loginResponse = NextResponse.redirect(loginUrl);
     for (const cookie of supabaseResponse.cookies.getAll()) {
       loginResponse.cookies.set(cookie);

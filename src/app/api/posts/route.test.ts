@@ -77,3 +77,44 @@ describe("writes to a posts table without display_mode", () => {
     });
   });
 });
+
+describe("creates a post attached to a series", () => {
+  const rootId = "00000000-0000-4000-8000-000000000001";
+  const childId = "00000000-0000-4000-8000-000000000002";
+
+  function childRequest(root: string) {
+    return new Request("https://blog.example/api/posts", {
+      method: "POST",
+      body: JSON.stringify({
+        title: "후속 글",
+        content: "본문",
+        source_type: "text",
+        status: "draft",
+        series_root_id: root,
+        series_child_id: childId,
+      }),
+    });
+  }
+
+  it("uses the atomic RPC instead of inserting a standalone draft", async () => {
+    fetchDatabase.mockResolvedValueOnce(Response.json({ id: childId, status: "draft" }));
+
+    const response = await POST(childRequest(rootId));
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ post: { id: childId, status: "draft" } });
+    expect(fetchDatabase).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchDatabase.mock.calls[0];
+    expect(String(url)).toBe("https://project.example/rest/v1/rpc/create_series_child");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      p_root_id: rootId,
+      p_child_id: childId,
+      p_post: { title: "후속 글", content: "본문", status: "draft" },
+    });
+  });
+
+  it("rejects invalid root IDs without writing to the database", async () => {
+    expect((await POST(childRequest("invalid"))).status).toBe(400);
+    expect(fetchDatabase).not.toHaveBeenCalled();
+  });
+});

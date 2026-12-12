@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { TIMELINE_PAGE_SIZE } from "@/lib/constants";
 import { getTimelinePosts } from "@/lib/posts";
+import { isSeriesUuid } from "@/lib/series/model";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   createServerSupabaseClient,
@@ -76,6 +77,12 @@ export async function POST(request: Request) {
   }
 
   const sourceType = body.source_type as SourceType;
+  const rootId = body.series_root_id;
+  const childId = body.series_child_id;
+  const creatingChild = rootId !== undefined || childId !== undefined;
+  if (creatingChild && (!isSeriesUuid(rootId) || !isSeriesUuid(childId))) {
+    return NextResponse.json({ error: "하위 콘텐츠의 기준 글을 확인해 주세요." }, { status: 400 });
+  }
   const status = (body.status as PostStatus) || "published";
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
@@ -142,22 +149,41 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data, error } = await supabase
-    .from("posts")
-    .insert({
-      author_id: user.id,
-      title: title || null,
-      slug,
-      content,
-      source_type: sourceType,
-      source_url: sourceUrl,
-      source_meta: sourceMeta,
-      tags,
-      status,
-      published_at: status === "published" ? new Date().toISOString() : null,
-    })
-    .select("*")
-    .single();
+  const post = {
+    title: title || null,
+    slug,
+    content,
+    source_type: sourceType,
+    source_url: sourceUrl,
+    source_meta: sourceMeta,
+    tags,
+    status,
+  };
+
+  if (creatingChild) {
+    const { data, error } = await supabase.rpc("create_series_child", {
+      p_root_id: rootId,
+      p_child_id: childId,
+      p_post: post,
+    }).single();
+
+    if (error?.code === "P0002") {
+      return NextResponse.json({ error: "기준 글을 찾을 수 없습니다." }, { status: 404 });
+    }
+    if (error?.code === "22023") {
+      return NextResponse.json({ error: "하위 글 아래에는 하위 콘텐츠를 만들 수 없습니다." }, { status: 409 });
+    }
+    if (error || !data) {
+      return NextResponse.json({ error: "하위 콘텐츠를 저장하지 못했습니다. 다시 시도해 주세요." }, { status: 500 });
+    }
+    return NextResponse.json({ post: data }, { status: 201 });
+  }
+
+  const { data, error } = await supabase.from("posts").insert({
+    ...post,
+    author_id: user.id,
+    published_at: status === "published" ? new Date().toISOString() : null,
+  }).select("*").single();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

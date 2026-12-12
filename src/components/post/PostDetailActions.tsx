@@ -3,38 +3,66 @@
 import {
   Download,
   FileDown,
+  GitBranchPlus,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { HoldToDeleteButton } from "@/components/post/HoldToDeleteButton";
 
 interface PostDetailActionsProps {
   postId: string;
   isOwner: boolean;
   isDemo: boolean;
+  canCreateChild: boolean;
 }
+
+const MENU_ACTION_CLASS = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-(--text-primary) hover:bg-(--bg-control-selected) focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 
 export function PostDetailActions({
   postId,
   isOwner,
   isDemo,
+  canCreateChild,
 }: PostDetailActionsProps) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const moreId = useId();
   const deleteDescriptionId = useId();
+
+  useEffect(() => {
+    if (!moreOpen) return;
+
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !moreRef.current?.contains(event.target)) {
+        setMoreOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => document.removeEventListener("pointerdown", dismissOutside);
+  }, [moreOpen]);
 
   if (!isOwner && !isDemo) {
     return null;
   }
 
+  const closeMoreMenu = () => {
+    setMoreOpen(false);
+    moreButtonRef.current?.focus();
+  };
+
   const handleExportMarkdown = async () => {
+    closeMoreMenu();
     setExporting(true);
     setError(null);
     try {
@@ -69,6 +97,7 @@ export function PostDetailActions({
   };
 
   const handlePrintPdf = () => {
+    closeMoreMenu();
     window.print();
   };
 
@@ -92,29 +121,6 @@ export function PostDetailActions({
   return (
     <div className="space-y-2 print:hidden">
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handlePrintPdf}
-          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-sky-400/50 hover:text-sky-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:border-sky-400/40 dark:hover:text-sky-300"
-        >
-          <FileDown className="h-3.5 w-3.5" />
-          <span>PDF 저장</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleExportMarkdown}
-          disabled={exporting}
-          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-sky-400/50 hover:text-sky-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:border-sky-400/40 dark:hover:text-sky-300"
-        >
-          {exporting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Download className="h-3.5 w-3.5" />
-          )}
-          <span>.md 내보내기</span>
-        </button>
-
         {isOwner && !isDemo && (
           <>
             <Link
@@ -138,6 +144,53 @@ export function PostDetailActions({
             </button>
           </>
         )}
+        <div
+          ref={moreRef}
+          className="relative ml-auto"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setMoreOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && moreOpen) {
+              event.stopPropagation();
+              closeMoreMenu();
+            }
+          }}
+        >
+          <button
+            ref={moreButtonRef}
+            type="button"
+            aria-label="글 작업 더보기"
+            aria-expanded={moreOpen}
+            aria-controls={moreOpen ? moreId : undefined}
+            className="navigation-control size-8"
+            onClick={() => setMoreOpen(!moreOpen)}
+          >
+            {exporting ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <MoreHorizontal aria-hidden="true" className="size-4" />
+            )}
+          </button>
+          {moreOpen && (
+            <div id={moreId} className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-(--border-hairline) bg-(--bg-surface-elevated) p-1 shadow-lg">
+              {canCreateChild && (
+                <Link href={`/write?seriesRoot=${postId}`} className={MENU_ACTION_CLASS}>
+                  <GitBranchPlus aria-hidden="true" className="size-4 shrink-0" />
+                  하위 콘텐츠 만들기
+                </Link>
+              )}
+              <button type="button" onClick={handlePrintPdf} className={MENU_ACTION_CLASS}>
+                <FileDown aria-hidden="true" className="size-4 shrink-0" />
+                PDF 저장
+              </button>
+              <button type="button" onClick={handleExportMarkdown} disabled={exporting} className={MENU_ACTION_CLASS}>
+                <Download aria-hidden="true" className="size-4 shrink-0" />
+                .md 내보내기
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {error && !confirmOpen && (
