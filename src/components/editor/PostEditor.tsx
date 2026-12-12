@@ -419,7 +419,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   );
 
   useEffect(() => {
-    if (step !== 1) return;
+    if (step !== 1 || isSeriesEpisode) return;
 
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (
@@ -459,7 +459,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [step, sourceType, handleSelectSource]);
+  }, [step, sourceType, handleSelectSource, isSeriesEpisode]);
 
   const handleUrlChange = (nextUrl: string) => {
     setSourceUrl(nextUrl);
@@ -758,27 +758,29 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
           </span>
         </div>
       )}
-      {seriesRoot && (
-        <p className="text-sm text-(--text-secondary)">
-          기준 글 · <Link href={`/posts/${seriesRoot.id}`} className="wrap-break-word font-medium text-(--text-primary) hover:underline">{seriesRoot.title}</Link>
-        </p>
-      )}
-      {isSeriesEpisode && step === 2 && (
-        <div role="group" aria-label="하위 글 유형" className="mt-2 flex items-center justify-end gap-2">
-          <span className="text-xs text-(--text-secondary)">하위 글 유형</span>
-          <div className="flex items-center gap-1 rounded-full border border-(--border-hairline) bg-(--bg-surface) p-1">
-            {(["short", "long"] as const).map((format) => (
-              <button
-                key={format}
-                type="button"
-                aria-pressed={format === seriesFormat}
-                disabled={saving !== null}
-                onClick={() => setSeriesFormat(format)}
-                className="navigation-control min-h-8 px-3 text-xs aria-pressed:bg-(--bg-control-selected) aria-pressed:text-(--text-primary)"
-              >
-                {format === "short" ? "단문" : "장문"}
-              </button>
-            ))}
+      {isSeriesEpisode && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {seriesRoot && (
+            <p className="min-w-0 text-sm text-(--text-secondary)">
+              기준 글 · <Link href={`/posts/${seriesRoot.id}`} className="wrap-break-word font-medium text-(--text-primary) hover:underline">{seriesRoot.title}</Link>
+            </p>
+          )}
+          <div role="group" aria-label="하위 글 유형" className="ml-auto flex items-center gap-2">
+            <span className="text-xs text-(--text-secondary)">하위 글 유형</span>
+            <div className="flex items-center gap-1 rounded-full border border-(--border-hairline) bg-(--bg-surface) p-1">
+              {(["short", "long"] as const).map((format) => (
+                <button
+                  key={format}
+                  type="button"
+                  aria-pressed={format === seriesFormat}
+                  disabled={saving !== null}
+                  onClick={() => setSeriesFormat(format)}
+                  className="navigation-control min-h-8 px-3 text-xs aria-pressed:bg-(--bg-control-selected) aria-pressed:text-(--text-primary)"
+                >
+                  {format === "short" ? "단문" : "장문"}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
