@@ -50,8 +50,8 @@ export default async function PostDetailPage({
   }
 
   const displayTitle = getPostDisplayTitle(post);
-  const showTitleHeading =
-    post.source_type === "text" || Boolean(post.title?.trim());
+  const showTitleHeading = post.series_format !== "short" &&
+    (post.source_type === "text" || Boolean(post.title?.trim()));
   const readingMinutes = estimateReadingMinutes(post.content);
   const headings = extractHeadings(post.content);
   const publishedStr = formatDateTime(post.published_at || post.created_at);

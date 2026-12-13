@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPostById } from "@/lib/posts";
 import { isSeriesEpisodeFormat } from "@/lib/series/model";
+import { hasSeriesMembership } from "@/lib/series/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   createServerSupabaseClient,
@@ -59,7 +60,7 @@ export async function PATCH(
 
   const { data: existing, error: fetchError } = await supabase
     .from("posts")
-    .select("id, author_id, published_at, status")
+    .select("id, author_id, published_at, status, source_type, series_format")
     .eq("id", id)
     .maybeSingle();
 
@@ -79,8 +80,9 @@ export async function PATCH(
   if (seriesFormat !== undefined && !isSeriesEpisodeFormat(seriesFormat)) {
     return NextResponse.json({ error: "하위 글의 단문·장문 구분을 확인해 주세요." }, { status: 400 });
   }
+  const untitledEpisode = (seriesFormat ?? existing.series_format) === "short";
   const status = (body.status as PostStatus) || "published";
-  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const title = !untitledEpisode && typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
   const sourceUrl =
     typeof body.source_url === "string" && body.source_url.trim()
@@ -109,13 +111,22 @@ export async function PATCH(
       { status: 400 }
     );
   }
+  if (sourceType !== "text" && existing.source_type === "text") {
+    const isSeriesChild = await hasSeriesMembership(id);
+    if (isSeriesChild === null) {
+      return NextResponse.json({ error: "시리즈 연결을 확인하지 못했습니다. 다시 시도해 주세요." }, { status: 503 });
+    }
+    if (isSeriesChild) {
+      return NextResponse.json({ error: "하위 콘텐츠는 일반 글로만 작성할 수 있습니다." }, { status: 409 });
+    }
+  }
   if (!POST_STATUSES.has(status)) {
     return NextResponse.json(
       { error: "올바르지 않은 발행 상태입니다." },
       { status: 400 }
     );
   }
-  if (sourceType === "text" && !title) {
+  if (sourceType === "text" && !title && !untitledEpisode) {
     return NextResponse.json(
       { error: "일반 글은 제목을 반드시 입력해야 합니다." },
       { status: 400 }

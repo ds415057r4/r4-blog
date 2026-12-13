@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({
   getSessionUser: vi.fn(),
 }));
 
-const post = { id: "post-1", author_id: "owner-1", status: "draft", published_at: null };
+const post = { id: "post-1", author_id: "owner-1", status: "draft", published_at: null, source_type: "text" };
 const fetchDatabase = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -82,13 +82,13 @@ describe("writes series episode formats", () => {
   const rootId = "00000000-0000-4000-8000-000000000001";
   const childId = "00000000-0000-4000-8000-000000000002";
 
-  function childRequest(root: string, format?: string) {
+  function childRequest(root: string, format?: string, sourceType = "text") {
     return new Request("https://blog.example/api/posts", {
       method: "POST",
       body: JSON.stringify({
         title: "후속 글",
         content: "본문",
-        source_type: "text",
+        source_type: sourceType,
         status: "draft",
         series_root_id: root,
         series_child_id: childId,
@@ -111,7 +111,7 @@ describe("writes series episode formats", () => {
       p_root_id: rootId,
       p_child_id: childId,
       p_series_format: expected,
-      p_post: { title: "후속 글", content: "본문", status: "draft" },
+      p_post: { title: format === "short" ? null : "후속 글", content: "본문", status: "draft" },
     });
   });
 
@@ -125,6 +125,24 @@ describe("writes series episode formats", () => {
     expect(fetchDatabase).not.toHaveBeenCalled();
   });
 
+  it.each(["youtube", "twitter", "github"])("rejects a %s child before any database write", async (sourceType) => {
+    expect((await POST(childRequest(rootId, "short", sourceType))).status).toBe(400);
+    expect(fetchDatabase).not.toHaveBeenCalled();
+  });
+
+  it("does not let an existing text child switch to an external source", async () => {
+    fetchDatabase.mockResolvedValueOnce(Response.json([post]));
+    fetchDatabase.mockResolvedValueOnce(Response.json([{ post_id: post.id }]));
+    const request = new Request(`https://blog.example/api/posts/${post.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ source_type: "youtube", source_url: "https://www.youtube.com/watch?v=example" }),
+    });
+
+    const response = await PATCH(request, { params: Promise.resolve({ id: post.id }) });
+    expect(response.status).toBe(409);
+    expect(fetchDatabase.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "GET"]);
+  });
+
   it("sends an episode format on update only when supplied", async () => {
     const request = new Request(`https://blog.example/api/posts/${post.id}`, {
       method: "PATCH",
@@ -132,6 +150,6 @@ describe("writes series episode formats", () => {
     });
     const response = await PATCH(request, { params: Promise.resolve({ id: post.id }) });
     expect(response.status).toBe(200);
-    expect(JSON.parse(String(fetchDatabase.mock.calls[1][1]?.body))).toMatchObject({ series_format: "short" });
+    expect(JSON.parse(String(fetchDatabase.mock.calls[1][1]?.body))).toMatchObject({ series_format: "short", title: null });
   });
 });

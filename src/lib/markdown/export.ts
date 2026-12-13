@@ -62,7 +62,7 @@ export function generateMarkdownExport(post: Post): {
   const filename = `${datePrefix}-${safeSlug}.md`;
 
   const lines: string[] = ["---"];
-  lines.push(`title: ${yamlString(title)}`);
+  if (post.series_format !== "short") lines.push(`title: ${yamlString(title)}`);
   lines.push(`date: ${yamlString(dateSource)}`);
   lines.push(`source_type: ${post.source_type}`);
   if (post.source_url) {

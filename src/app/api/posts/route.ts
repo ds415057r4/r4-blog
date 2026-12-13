@@ -84,11 +84,15 @@ export async function POST(request: Request) {
   if (creatingChild && (!isSeriesUuid(rootId) || !isSeriesUuid(childId))) {
     return NextResponse.json({ error: "하위 콘텐츠의 기준 글을 확인해 주세요." }, { status: 400 });
   }
+  if (creatingChild && sourceType !== "text") {
+    return NextResponse.json({ error: "하위 콘텐츠는 일반 글로만 작성할 수 있습니다." }, { status: 400 });
+  }
   if (seriesFormat !== undefined && (!creatingChild || !isSeriesEpisodeFormat(seriesFormat))) {
     return NextResponse.json({ error: "하위 글의 단문·장문 구분을 확인해 주세요." }, { status: 400 });
   }
+  const untitledEpisode = creatingChild && seriesFormat === "short";
   const status = (body.status as PostStatus) || "published";
-  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const title = !untitledEpisode && typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
   const sourceUrl =
     typeof body.source_url === "string" && body.source_url.trim()
@@ -123,7 +127,7 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (sourceType === "text" && !title) {
+  if (sourceType === "text" && !title && !untitledEpisode) {
     return NextResponse.json(
       { error: "일반 글은 제목을 반드시 입력해야 합니다." },
       { status: 400 }

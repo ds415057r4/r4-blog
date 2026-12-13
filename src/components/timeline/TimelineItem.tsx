@@ -15,11 +15,12 @@ interface TimelineItemProps {
 }
 
 function hasTitle(post: Post): boolean {
-  return post.source_type === "text" || Boolean(post.title?.trim());
+  return post.series_format !== "short" &&
+    (post.source_type === "text" || Boolean(post.title?.trim()));
 }
 
 export function usesSourceTopHeader(post: Post): boolean {
-  return !hasTitle(post) && post.status !== "draft";
+  return post.source_type !== "text" && !hasTitle(post) && post.status !== "draft";
 }
 
 export function TimelineItem({

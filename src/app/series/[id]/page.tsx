@@ -82,8 +82,14 @@ export default async function SeriesDetailPage({
             <li key={post.id}>
               <Link href={`/posts/${post.id}`} className="flex items-center gap-3 py-4 text-sm text-(--text-primary) hover:underline">
                 <span className="shrink-0 font-mono text-xs text-(--text-secondary)">{number}화</span>
-                <span className="min-w-0 flex-1 wrap-break-word font-medium">{post.title}</span>
-                <span className="shrink-0 text-xs text-(--text-secondary)">{post.format === "short" ? "단문" : "장문"}</span>
+                {post.format === "short" ? (
+                  <span className="flex-1 text-sm text-(--text-secondary)">단문</span>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 wrap-break-word font-medium">{post.title}</span>
+                    <span className="shrink-0 text-xs text-(--text-secondary)">장문</span>
+                  </>
+                )}
                 {post.status === "draft" && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-300">임시저장</span>}
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--text-muted)" />
               </Link>

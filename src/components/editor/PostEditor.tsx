@@ -303,9 +303,11 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const childIdRef = useRef<string | null>(null);
 
-  const [step, setStep] = useState<EditorStep>(mode === "edit" ? 2 : 1);
+  const [step, setStep] = useState<EditorStep>(mode === "edit" || seriesRoot ? 2 : 1);
   const [seriesFormat, setSeriesFormat] = useState(episodeFormat ?? "long");
   const isSeriesEpisode = Boolean(seriesRoot || episodeFormat);
+  const textOnlyEpisode = isSeriesEpisode && (!initialPost || initialPost.source_type === "text");
+  const untitledEpisode = isSeriesEpisode && seriesFormat === "short";
   const [direction, setDirection] = useState<1 | -1>(1);
 
   const [sourceType, setSourceType] = useState<SourceType>(
@@ -608,7 +610,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
     }
 
     const isTextSource = sourceType === "text";
-    if (isTextSource && !title.trim()) {
+    if (isTextSource && !untitledEpisode && !title.trim()) {
       setError("일반 글은 제목을 입력해 주세요.");
       return;
     }
@@ -633,7 +635,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: isTextSource ? title.trim() || null : null,
+          title: isTextSource && !untitledEpisode ? title.trim() || null : null,
           content,
           source_type: sourceType,
           source_url: isTextSource ? null : sourceUrl.trim(),
@@ -799,28 +801,30 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
               className="flex flex-1 flex-col pt-[max(0px,calc(50dvh-12.5rem))]"
             >
               <div className="relative -top-3 w-full space-y-8 py-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {SOURCE_OPTIONS.map((opt) => {
-                    const active = sourceType === opt.type;
-                    return (
-                      <button
-                        key={opt.type}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => handleSelectSource(opt.type)}
-                        className={cn(
-                          "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-all",
-                          active
-                            ? "source-pill-selected prismatic-border prismatic-border-always border-transparent shadow-sm"
-                            : "border-zinc-200/80 bg-white/70 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
-                        )}
-                      >
-                        <SourceSymbol type={opt.type} className="h-3.5 w-3.5" />
-                        <span>{opt.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {!textOnlyEpisode && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {SOURCE_OPTIONS.map((opt) => {
+                      const active = sourceType === opt.type;
+                      return (
+                        <button
+                          key={opt.type}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleSelectSource(opt.type)}
+                          className={cn(
+                            "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-all",
+                            active
+                              ? "source-pill-selected prismatic-border prismatic-border-always border-transparent shadow-sm"
+                              : "border-zinc-200/80 bg-white/70 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
+                          )}
+                        >
+                          <SourceSymbol type={opt.type} className="h-3.5 w-3.5" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {sourceType === "text" ? (
                   <input
@@ -971,7 +975,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
                         />
                       </div>
                     )
-                  ) : (
+                  ) : !untitledEpisode && (
                     <input
                       type="text"
                       value={title}
@@ -1146,15 +1150,15 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
                 </div>
 
                 {/* Minimal Footer Controls */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <button
+                <div className={cn("flex flex-wrap items-center gap-3 pt-2", textOnlyEpisode ? "justify-end" : "justify-between")}>
+                  {!textOnlyEpisode && <button
                     type="button"
                     onClick={() => goToStep(1)}
                     className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span>이전</span>
-                  </button>
+                  </button>}
 
                   <div className="flex items-center gap-2.5">
                     <button
