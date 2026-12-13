@@ -69,6 +69,7 @@ export function getPostDisplayTitle(
 ): string {
   const explicit = post.title?.trim();
   if (explicit) return explicit;
+  if (post.source_type === "image") return "이미지 게시물";
 
   const meta = post.source_meta as Record<string, unknown> | undefined;
   if (post.source_type === "youtube" && meta && typeof meta.title === "string" && meta.title.trim()) {

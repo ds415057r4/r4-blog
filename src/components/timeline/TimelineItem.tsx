@@ -1,11 +1,12 @@
 "use client";
 
-import { EyeOff } from "lucide-react";
+import { CornerDownRight, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
 import { SourceCard } from "@/components/cards/SourceCard";
-import { formatDate, getPostDisplayTitle } from "@/lib/utils";
+import { ImagePostGallery } from "@/components/post/ImagePostGallery";
+import { cn, formatDate, getPostDisplayTitle } from "@/lib/utils";
 import type { Post } from "@/types/post";
 
 interface TimelineItemProps {
@@ -20,7 +21,22 @@ function hasTitle(post: Post): boolean {
 }
 
 export function usesSourceTopHeader(post: Post): boolean {
-  return post.source_type !== "text" && !hasTitle(post) && post.status !== "draft";
+  return post.source_type === "image" ||
+    (post.source_type !== "text" && !hasTitle(post) && post.status !== "draft");
+}
+
+function TimelineNode({ position }: { position: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute z-10 flex size-4 items-center justify-center rounded-full border border-zinc-300 bg-(--bg-canvas) transition-all duration-300 group-hover:border-sky-400 group-hover:shadow-md group-hover:shadow-sky-400/45 dark:border-white/30",
+        position
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-zinc-400 transition-colors duration-300 group-hover:bg-sky-400 dark:bg-zinc-500" />
+    </span>
+  );
 }
 
 export function TimelineItem({
@@ -34,6 +50,7 @@ export function TimelineItem({
   const hasVisibleTitle = hasTitle(post);
   const hasBadges = post.status === "draft";
   const sourceTopHeader = usesSourceTopHeader(post);
+  const references = post.series_references ?? [];
 
   const badgeElements = (
     <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
@@ -65,7 +82,7 @@ export function TimelineItem({
   };
 
   return (
-    <div className="group relative pl-8 sm:pl-[136px]">
+    <div className="group relative z-10 pl-8 sm:pl-[136px]">
       {/* Desktop Date Column (left of the vertical timeline line) */}
       <time
         dateTime={post.published_at || post.created_at}
@@ -76,15 +93,12 @@ export function TimelineItem({
         {displayDate}
       </time>
 
-      {/* Circular Ring Node with ambient hover halo */}
-      <span
-        aria-hidden="true"
-        className={`absolute top-7 left-[4px] z-10 flex h-4 w-4 items-center justify-center rounded-full border border-zinc-300 bg-[#fafafc] transition-all duration-300 group-hover:border-sky-400 group-hover:shadow-[0_0_16px_3px_rgba(96,165,250,0.45)] sm:left-[100px] dark:border-white/30 dark:bg-[#050608] ${
-          sourceTopHeader ? "sm:top-[36px]" : "sm:top-[30px]"
-        }`}
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 transition-colors duration-300 group-hover:bg-sky-400 dark:bg-zinc-500" />
-      </span>
+      {!references.length && (
+        <TimelineNode position={cn(
+          "top-7 left-1 sm:left-25",
+          sourceTopHeader ? "sm:top-9" : "sm:top-7.5"
+        )} />
+      )}
 
       <article
         onClick={handleCardClick}
@@ -107,6 +121,26 @@ export function TimelineItem({
             <div className="flex items-center gap-1.5">{badgeElements}</div>
           )}
         </div>
+
+        {references.length > 0 && (
+          <div role="group" aria-label="기준 글" className="relative mb-3 flex items-start gap-2">
+            <TimelineNode position="top-0.5 -left-12 -translate-x-px sm:-left-15" />
+            <span className="flex size-5 shrink-0 items-center justify-center text-(--text-secondary)">
+              <CornerDownRight aria-hidden="true" className="size-3.5" />
+            </span>
+            <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
+              {references.map((root) => (
+                <Link
+                  key={root.id}
+                  href={`/posts/${root.id}`}
+                  className="min-w-0 wrap-break-word text-sm leading-5 font-semibold text-(--text-primary) underline decoration-(--border-hairline) underline-offset-4 hover:decoration-current"
+                >
+                  {root.title}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Desktop Title + Badges Row */}
         {hasVisibleTitle ? (
@@ -133,7 +167,7 @@ export function TimelineItem({
           )
         )}
 
-        {post.source_type !== "text" && (
+        {post.source_type !== "text" && post.source_type !== "image" && (
           <div className={hasVisibleTitle ? "mt-3" : ""}>
             <SourceCard
               sourceType={post.source_type}
@@ -144,7 +178,9 @@ export function TimelineItem({
           </div>
         )}
 
-        {post.content.trim() && (
+        {post.source_type === "image" ? (
+          <ImagePostGallery content={post.content} />
+        ) : post.content.trim() && (
           <div
             className={
               post.source_type !== "text"

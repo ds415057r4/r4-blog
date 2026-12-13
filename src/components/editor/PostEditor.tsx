@@ -36,6 +36,8 @@ import { SourceSymbol } from "@/components/cards/SourceIcon";
 import { EditorSelect } from "@/components/editor/EditorSelect";
 import { MarkdownRenderer } from "@/components/markdown/MarkdownRenderer";
 import { queuePublishCelebration } from "@/components/post/PublishCelebration";
+import { optimizeImageUpload } from "@/lib/images/optimize-upload";
+import { parseImagePost, serializeImagePost, type PostImage } from "@/lib/markdown/image-post";
 import { detectSourceType } from "@/lib/metadata/parse-url";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { POST_IMAGE_BUCKET, POST_IMAGE_ROUTE } from "@/lib/supabase/post-images";
@@ -66,6 +68,7 @@ const SOURCE_OPTIONS: Array<{
   placeholder?: string;
 }> = [
   { type: "text", label: "일반 글" },
+  { type: "image", label: "이미지" },
   {
     type: "youtube",
     label: "YouTube",
@@ -294,6 +297,29 @@ function ManualMetaEditor({
   );
 }
 
+async function getImageUploadSession() {
+  const supabase = createBrowserSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("로그인 세션이 만료되었습니다.");
+  return { supabase, userId: user.id };
+}
+
+async function uploadStoredImage(
+  file: File,
+  { supabase, userId }: Awaited<ReturnType<typeof getImageUploadSession>>
+): Promise<PostImage> {
+  if (!file.type.startsWith("image/")) throw new Error("이미지 파일만 업로드할 수 있습니다.");
+  const optimized = await optimizeImageUpload(file);
+  const extension = optimized.name.match(/\.([a-z\d]+)$/i)?.[1] ?? "png";
+  const filePath = `${userId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage
+    .from(POST_IMAGE_BUCKET)
+    .upload(filePath, optimized, { upsert: false, contentType: optimized.type });
+  if (error) throw new Error(error.message);
+  const alt = file.name.replace(/\.[^.]+$/, "").replace(/[\[\]\\\r\n]/g, "") || "이미지";
+  return { url: `${POST_IMAGE_ROUTE}${filePath}`, alt };
+}
+
 export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeFormat }: PostEditorProps) {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
@@ -302,8 +328,11 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const childIdRef = useRef<string | null>(null);
+  const imagePickerRef = useRef<HTMLInputElement>(null);
+  const imagePickerButtonRef = useRef<HTMLButtonElement>(null);
+  const imageBatchRef = useRef(false);
 
-  const [step, setStep] = useState<EditorStep>(mode === "edit" || seriesRoot ? 2 : 1);
+  const [step, setStep] = useState<EditorStep>(initialPost?.source_type !== "image" && (mode === "edit" || seriesRoot) ? 2 : 1);
   const [seriesFormat, setSeriesFormat] = useState(episodeFormat ?? "long");
   const isSeriesEpisode = Boolean(seriesRoot || episodeFormat);
   const textOnlyEpisode = isSeriesEpisode && (!initialPost || initialPost.source_type === "text");
@@ -313,6 +342,10 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   const [sourceType, setSourceType] = useState<SourceType>(
     initialPost?.source_type ?? "text"
   );
+  const isImagePost = sourceType === "image";
+  const [postImages, setPostImages] = useState(() =>
+    initialPost?.source_type === "image" ? parseImagePost(initialPost.content) : []
+  );
   const [sourceUrl, setSourceUrl] = useState(initialPost?.source_url ?? "");
   const [fetchedForUrl, setFetchedForUrl] = useState(
     initialPost?.source_url ?? ""
@@ -321,7 +354,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
     (initialPost?.source_meta as Record<string, unknown>) ?? {}
   );
   const [title, setTitle] = useState(initialPost?.title ?? "");
-  const [content, setContent] = useState(initialPost?.content ?? "");
+  const [content, setContent] = useState(initialPost?.source_type === "image" ? "" : initialPost?.content ?? "");
   const [tags, setTags] = useState<string[]>(initialPost?.tags ?? []);
   const [tagInput, setTagInput] = useState("");
 
@@ -337,7 +370,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   const currentSourceOption =
     SOURCE_OPTIONS.find((o) => o.type === sourceType) ?? SOURCE_OPTIONS[0];
   const hasSourceMeta =
-    sourceType !== "text" && Object.keys(sourceMeta).length > 0;
+    sourceType !== "text" && !isImagePost && Object.keys(sourceMeta).length > 0;
 
   const goToStep = (targetStep: EditorStep) => {
     setError(null);
@@ -435,7 +468,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
       }
 
       const target = e.target as HTMLElement | null;
-      if (target?.closest("[data-manual-meta-editor]")) {
+      if (target?.closest("[data-manual-meta-editor], [data-image-editor]")) {
         return;
       }
 
@@ -453,6 +486,8 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
       requestAnimationFrame(() => {
         if (nextType === "text") {
           titleInputRef.current?.focus();
+        } else if (nextType === "image") {
+          imagePickerButtonRef.current?.focus();
         } else {
           urlInputRef.current?.focus();
         }
@@ -530,33 +565,42 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
     setUploadingImage(true);
     setError(null);
     try {
-      const supabase = createBrowserSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        throw new Error("로그인 세션이 만료되었습니다.");
-      }
-
-      const ext =
-        file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "png";
-      const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(POST_IMAGE_BUCKET)
-        .upload(filePath, file, { upsert: false });
-
-      if (uploadError) {
-        throw new Error(uploadError.message);
-      }
-
-      const altText = file.name.replace(/\.[^.]+$/, "").replace(/[\[\]\r\n]/g, "") || "image";
-      insertAtCursor(`![${altText}](${POST_IMAGE_ROUTE}${filePath})\n`);
+      const image = await uploadStoredImage(file, await getImageUploadSession());
+      insertAtCursor(`${serializeImagePost([image])}\n`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "이미지 업로드 중 오류가 발생했습니다."
       );
     } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const uploadPostImages = async (files: File[]) => {
+    if (!files.length || imageBatchRef.current) return;
+    if (isDemo) {
+      setError("데모 모드에서는 이미지 업로드를 할 수 없습니다.");
+      return;
+    }
+    imageBatchRef.current = true;
+    setUploadingImage(true);
+    setError(null);
+    try {
+      const session = await getImageUploadSession();
+      const failures: string[] = [];
+      for (const file of files) {
+        try {
+          const image = await uploadStoredImage(file, session);
+          setPostImages((images) => [...images, image]);
+        } catch (error) {
+          failures.push(`${file.name}: ${error instanceof Error ? error.message : "업로드 실패"}`);
+        }
+      }
+      if (failures.length) setError(failures.join(" · "));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "이미지 업로드 중 오류가 발생했습니다.");
+    } finally {
+      imageBatchRef.current = false;
       setUploadingImage(false);
     }
   };
@@ -600,7 +644,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   };
 
   const handleSubmit = async (targetStatus: PostStatus) => {
-    if (saving || uploadingImage) return;
+    if (saving || uploadingImage || imageBatchRef.current) return;
     setError(null);
     if (isDemo) {
       setError(
@@ -610,11 +654,15 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
     }
 
     const isTextSource = sourceType === "text";
+    if (isImagePost && !postImages.length) {
+      setError("이미지를 한 장 이상 추가해 주세요.");
+      return;
+    }
     if (isTextSource && !untitledEpisode && !title.trim()) {
       setError("일반 글은 제목을 입력해 주세요.");
       return;
     }
-    if (!isTextSource && !sourceUrl.trim()) {
+    if (!isTextSource && !isImagePost && !sourceUrl.trim()) {
       setError("출처 URL을 입력해 주세요.");
       setDirection(-1);
       setStep(1);
@@ -636,10 +684,10 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: isTextSource && !untitledEpisode ? title.trim() || null : null,
-          content,
+          content: isImagePost ? serializeImagePost(postImages) : content,
           source_type: sourceType,
-          source_url: isTextSource ? null : sourceUrl.trim(),
-          source_meta: isTextSource ? {} : sourceMeta,
+          source_url: isTextSource || isImagePost ? null : sourceUrl.trim(),
+          source_meta: isTextSource || isImagePost ? {} : sourceMeta,
           tags: pendingTag && !tags.includes(pendingTag) ? [...tags, pendingTag] : tags,
           status: targetStatus,
           ...(seriesRoot && { series_root_id: seriesRoot.id, series_child_id: childIdRef.current }),
@@ -672,7 +720,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
   });
 
   useEffect(() => {
-    if (step !== 2) return;
+    if (step !== 2 && !isImagePost) return;
 
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (
@@ -688,7 +736,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [step]);
+  }, [step, isImagePost]);
 
   const updateMetaField = (key: string, value: unknown) => {
     setSourceMeta((prev) => ({ ...prev, [key]: value }));
@@ -705,6 +753,38 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
         ? { opacity: 0 }
         : { opacity: 0, x: dir > 0 ? -40 : 40 },
   };
+
+  const saveActions = (
+    <div className="flex items-center gap-2.5">
+      <button
+        type="button"
+        disabled={saving !== null || uploadingImage}
+        onClick={() => handleSubmit("draft")}
+        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:text-zinc-950 disabled:opacity-50 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-white/25 dark:hover:text-zinc-100"
+      >
+        {saving === "draft" && (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        )}
+        <span>임시저장</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={saving !== null || uploadingImage}
+        onClick={() => handleSubmit("published")}
+        aria-keyshortcuts="Meta+Enter"
+        className="prismatic-border prismatic-border-always inline-flex items-center gap-1.5 rounded-full border border-transparent bg-zinc-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-white/[0.12] dark:text-zinc-50 dark:hover:bg-white/[0.18]"
+      >
+        {saving === "published" && (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        )}
+        <span>{mode === "edit" ? "수정 완료" : "발행하기"}</span>
+        <kbd aria-hidden="true" className="ml-1 rounded border border-white/25 px-1.5 font-mono text-[10px] leading-4 text-white/80">
+          ⌘ Enter
+        </kbd>
+      </button>
+    </div>
+  );
 
   return (
     <div className="post-editor flex min-h-[calc(100vh-8rem)] flex-col">
@@ -826,7 +906,55 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
                   </div>
                 )}
 
-                {sourceType === "text" ? (
+                {isImagePost ? (
+                  <div data-image-editor className="space-y-4">
+                    <input
+                      ref={imagePickerRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(event) => {
+                        const files = Array.from(event.target.files ?? []);
+                        event.target.value = "";
+                        void uploadPostImages(files);
+                      }}
+                    />
+                    <button
+                      ref={imagePickerButtonRef}
+                      type="button"
+                      onClick={() => imagePickerRef.current?.click()}
+                      disabled={uploadingImage || saving !== null}
+                      className="flex min-h-24 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-(--border-hairline) bg-(--bg-surface) px-4 text-sm font-medium text-(--text-primary) hover:bg-(--bg-control-selected) disabled:opacity-60"
+                    >
+                      {uploadingImage ? (
+                        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                      ) : (
+                        <ImagePlus aria-hidden="true" className="size-4" />
+                      )}
+                      {uploadingImage ? "이미지 올리는 중…" : "이미지 추가"}
+                    </button>
+                    {postImages.length > 0 && (
+                      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {postImages.map(({ url, alt }) => (
+                          <li key={url} className="relative overflow-hidden rounded-xl bg-(--bg-surface)">
+                            <img src={url} alt={alt} className="aspect-square w-full object-cover" />
+                            <button
+                              type="button"
+                              aria-label={`${alt} 제거`}
+                              disabled={saving !== null}
+                              onClick={() => setPostImages((images) => images.filter((image) => image.url !== url))}
+                              className="navigation-control absolute top-2 right-2 size-8 bg-(--bg-surface-elevated)"
+                            >
+                              <X aria-hidden="true" className="size-4" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex justify-end">{saveActions}</div>
+                  </div>
+                ) : sourceType === "text" ? (
                   <input
                     ref={titleInputRef}
                     type="text"
@@ -875,7 +1003,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
                   </div>
                 )}
 
-                <motion.div
+                {!isImagePost && <motion.div
                   layout={prefersReducedMotion ? false : "position"}
                   transition={{ layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
                   className="relative z-10"
@@ -926,7 +1054,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </motion.div>
+                </motion.div>}
 
                 {hasSourceMeta && (
                   <motion.div
@@ -1160,35 +1288,7 @@ export function PostEditor({ mode, initialPost, isDemo, seriesRoot, episodeForma
                     <span>이전</span>
                   </button>}
 
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={saving !== null || uploadingImage}
-                      onClick={() => handleSubmit("draft")}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:text-zinc-950 disabled:opacity-50 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-white/25 dark:hover:text-zinc-100"
-                    >
-                      {saving === "draft" && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      )}
-                      <span>임시저장</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={saving !== null || uploadingImage}
-                      onClick={() => handleSubmit("published")}
-                      aria-keyshortcuts="Meta+Enter"
-                      className="prismatic-border prismatic-border-always inline-flex items-center gap-1.5 rounded-full border border-transparent bg-zinc-900 px-5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-white/[0.12] dark:text-zinc-50 dark:hover:bg-white/[0.18]"
-                    >
-                      {saving === "published" && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      )}
-                      <span>{mode === "edit" ? "수정 완료" : "발행하기"}</span>
-                      <kbd aria-hidden="true" className="ml-1 rounded border border-white/25 px-1.5 font-mono text-[10px] leading-4 text-white/80">
-                        ⌘ Enter
-                      </kbd>
-                    </button>
-                  </div>
+                  {saveActions}
                 </div>
               </div>
             </motion.section>

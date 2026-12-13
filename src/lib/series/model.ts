@@ -23,6 +23,10 @@ export interface SeriesDetail extends Omit<SeriesSummary, "episodeCount"> {
   posts: Array<SeriesPost & { format: SeriesEpisodeFormat }>;
 }
 
+export type SeriesNavigation = Pick<SeriesDetail, "id" | "title" | "posts"> & {
+  root: SeriesPost;
+};
+
 export interface SeriesInput {
   id: string | null;
   version: number | null;

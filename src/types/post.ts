@@ -1,4 +1,4 @@
-export type SourceType = "text" | "youtube" | "twitter" | "github";
+export type SourceType = "text" | "youtube" | "twitter" | "github" | "image";
 export type PostStatus = "draft" | "published";
 export type SeriesEpisodeFormat = "short" | "long";
 
@@ -53,6 +53,7 @@ export interface Post {
   created_at: string;
   updated_at: string;
   series_format?: SeriesEpisodeFormat | null;
+  series_references?: { id: string; title: string }[];
 }
 
 export interface PostFormPayload {

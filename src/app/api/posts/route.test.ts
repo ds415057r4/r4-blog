@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({
   getSessionUser: vi.fn(),
 }));
 
-const post = { id: "post-1", author_id: "owner-1", status: "draft", published_at: null, source_type: "text" };
+const post = { id: "post-1", author_id: "00000000-0000-4000-8000-000000000001", status: "draft", published_at: null, source_type: "text" };
 const fetchDatabase = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -152,4 +152,31 @@ describe("writes series episode formats", () => {
     expect(response.status).toBe(200);
     expect(JSON.parse(String(fetchDatabase.mock.calls[1][1]?.body))).toMatchObject({ series_format: "short", title: null });
   });
+});
+
+describe("image posts", () => {
+  const images = `![첫 사진](/api/post-images/${post.author_id}/first.png)\n\n![둘째 사진](/api/post-images/${post.author_id}/second.jpg)`;
+
+  function imageRequest(content: string) {
+    return new Request("https://blog.example/api/posts", {
+      method: "POST",
+      body: JSON.stringify({ source_type: "image", content, status: "published" }),
+    });
+  }
+
+  it("publishes multiple owned images without a title or source URL", async () => {
+    const response = await POST(imageRequest(images));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ post: {
+      source_type: "image", status: "published", title: null, source_url: null, content: images,
+    } });
+  });
+
+  it.each(["", "![photo](https://example.com/photo.png)", "![photo](/api/post-images/00000000-0000-4000-8000-000000000002/photo.png)"])(
+    "rejects missing or foreign images",
+    async (content) => {
+      expect((await POST(imageRequest(content))).status).toBe(400);
+      expect(fetchDatabase).not.toHaveBeenCalled();
+    }
+  );
 });

@@ -18,6 +18,7 @@ interface TimelineFeedProps {
 const FILTER_TABS: Array<{ key: SourceType | "all"; label: string }> = [
   { key: "all", label: "전체" },
   { key: "text", label: "글" },
+  { key: "image", label: "이미지" },
   { key: "youtube", label: "YouTube" },
   { key: "twitter", label: "Twitter" },
   { key: "github", label: "GitHub" },
@@ -352,9 +353,11 @@ export function TimelineFeed({
                   aria-hidden="true"
                   className={cn(
                     "pointer-events-none absolute bottom-4 left-[11.5px] w-px bg-gradient-to-b from-zinc-300 via-zinc-200 to-zinc-200/20 sm:left-[107.5px] dark:from-white/20 dark:via-white/[0.12] dark:to-transparent",
-                    firstPostUsesSourceHeader
-                      ? "top-[36px] sm:top-[44px]"
-                      : "top-[36px] sm:top-[38px]"
+                    firstPost?.series_references?.length
+                      ? "top-17 sm:top-9"
+                      : firstPostUsesSourceHeader
+                        ? "top-[36px] sm:top-[44px]"
+                        : "top-[36px] sm:top-[38px]"
                   )}
                 />
               </div>

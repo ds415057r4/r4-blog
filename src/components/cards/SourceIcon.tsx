@@ -1,4 +1,4 @@
-import { FileText } from "lucide-react";
+import { FileText, Image } from "lucide-react";
 import type { SourceType } from "@/types/post";
 import { cn } from "@/lib/utils";
 
@@ -6,6 +6,11 @@ export const SOURCE_META_LABELS: Record<
   SourceType,
   { label: string; haloClass: string; badgeClass: string }
 > = {
+  image: {
+    label: "이미지",
+    haloClass: "from-sky-400/35 via-indigo-400/25 to-purple-400/35",
+    badgeClass: "border-(--border-hairline) bg-(--bg-surface) text-(--text-secondary)",
+  },
   text: {
     label: "글",
     haloClass: "from-sky-400/35 via-indigo-400/25 to-purple-400/35",
@@ -39,6 +44,7 @@ export function SourceSymbol({
   type: SourceType;
   className?: string;
 }) {
+  if (type === "image") return <Image aria-hidden="true" className={cn("size-4 shrink-0", className)} />;
   if (type === "youtube") {
     return (
       <svg

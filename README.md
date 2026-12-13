@@ -64,6 +64,8 @@ GITHUB_TOKEN=
 
 단문을 제목 없이 저장하려면 [`011_untitled_series_notes.sql`](./supabase/migrations/011_untitled_series_notes.sql)을 이어서 적용합니다.
 
+이미지 게시물을 저장하려면 [`012_image_posts.sql`](./supabase/migrations/012_image_posts.sql)을 적용합니다. 업로드와 공개 권한은 기존 `post-images` 버킷을 사용합니다.
+
 첨부 파일은 비공개 `post-images` 버킷에 보관됩니다. 발행된 글이 참조하는 이미지만 방문자에게 표시됩니다. 기존 블로그 글은 이전 Supabase 이미지 링크를 자동으로 변환합니다. 이미 배포하거나 내보낸 문서에 남은 직접 다운로드 URL은 링크를 새 블로그 이미지 주소로 바꾸거나 Markdown을 다시 내보내야 합니다.
 
 ## 검증 명령

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { containsOnlyOwnedImages } from "@/lib/markdown/image-post";
 import { getPostById } from "@/lib/posts";
 import { isSeriesEpisodeFormat } from "@/lib/series/model";
 import { hasSeriesMembership } from "@/lib/series/queries";
@@ -9,7 +10,7 @@ import {
 } from "@/lib/supabase/server";
 import type { PostStatus, SourceType } from "@/types/post";
 
-const SOURCE_TYPES = new Set<SourceType>(["text", "youtube", "twitter", "github"]);
+const SOURCE_TYPES = new Set<SourceType>(["text", "youtube", "twitter", "github", "image"]);
 const POST_STATUSES = new Set<PostStatus>(["draft", "published"]);
 
 export async function GET(
@@ -81,15 +82,16 @@ export async function PATCH(
     return NextResponse.json({ error: "하위 글의 단문·장문 구분을 확인해 주세요." }, { status: 400 });
   }
   const untitledEpisode = (seriesFormat ?? existing.series_format) === "short";
+  const isImage = sourceType === "image";
   const status = (body.status as PostStatus) || "published";
-  const title = !untitledEpisode && typeof body.title === "string" ? body.title.trim() : "";
+  const title = !isImage && !untitledEpisode && typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
   const sourceUrl =
-    typeof body.source_url === "string" && body.source_url.trim()
+    !isImage && typeof body.source_url === "string" && body.source_url.trim()
       ? body.source_url.trim()
       : null;
   const sourceMeta =
-    body.source_meta &&
+    !isImage && body.source_meta &&
     typeof body.source_meta === "object" &&
     !Array.isArray(body.source_meta)
       ? (body.source_meta as Record<string, unknown>)
@@ -111,7 +113,8 @@ export async function PATCH(
       { status: 400 }
     );
   }
-  if (sourceType !== "text" && existing.source_type === "text") {
+  if ((sourceType !== "text" && existing.source_type === "text") ||
+      (isImage && existing.source_type !== "image")) {
     const isSeriesChild = await hasSeriesMembership(id);
     if (isSeriesChild === null) {
       return NextResponse.json({ error: "시리즈 연결을 확인하지 못했습니다. 다시 시도해 주세요." }, { status: 503 });
@@ -132,7 +135,10 @@ export async function PATCH(
       { status: 400 }
     );
   }
-  if (sourceType !== "text" && !sourceUrl) {
+  if (isImage && !containsOnlyOwnedImages(content, user.id)) {
+    return NextResponse.json({ error: "업로드한 이미지를 한 장 이상 추가해 주세요." }, { status: 400 });
+  }
+  if (sourceType !== "text" && !isImage && !sourceUrl) {
     return NextResponse.json(
       { error: "출처 기반 글은 원본 URL을 입력해 주세요." },
       { status: 400 }

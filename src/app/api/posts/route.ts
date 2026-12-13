@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { TIMELINE_PAGE_SIZE } from "@/lib/constants";
+import { containsOnlyOwnedImages } from "@/lib/markdown/image-post";
 import { getTimelinePosts } from "@/lib/posts";
 import { isSeriesEpisodeFormat, isSeriesUuid } from "@/lib/series/model";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -10,7 +11,7 @@ import {
 import { slugify } from "@/lib/utils";
 import type { PostStatus, SourceType } from "@/types/post";
 
-const SOURCE_TYPES = new Set<SourceType>(["text", "youtube", "twitter", "github"]);
+const SOURCE_TYPES = new Set<SourceType>(["text", "youtube", "twitter", "github", "image"]);
 const POST_STATUSES = new Set<PostStatus>(["draft", "published"]);
 
 export async function GET(request: Request) {
@@ -91,15 +92,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "하위 글의 단문·장문 구분을 확인해 주세요." }, { status: 400 });
   }
   const untitledEpisode = creatingChild && seriesFormat === "short";
+  const isImage = sourceType === "image";
   const status = (body.status as PostStatus) || "published";
-  const title = !untitledEpisode && typeof body.title === "string" ? body.title.trim() : "";
+  const title = !isImage && !untitledEpisode && typeof body.title === "string" ? body.title.trim() : "";
   const content = typeof body.content === "string" ? body.content : "";
   const sourceUrl =
-    typeof body.source_url === "string" && body.source_url.trim()
+    !isImage && typeof body.source_url === "string" && body.source_url.trim()
       ? body.source_url.trim()
       : null;
   const sourceMeta =
-    body.source_meta &&
+    !isImage && body.source_meta &&
     typeof body.source_meta === "object" &&
     !Array.isArray(body.source_meta)
       ? (body.source_meta as Record<string, unknown>)
@@ -133,7 +135,10 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (sourceType !== "text" && !sourceUrl) {
+  if (isImage && !containsOnlyOwnedImages(content, user.id)) {
+    return NextResponse.json({ error: "업로드한 이미지를 한 장 이상 추가해 주세요." }, { status: 400 });
+  }
+  if (sourceType !== "text" && !isImage && !sourceUrl) {
     return NextResponse.json(
       { error: "출처 기반 글은 원본 URL을 입력해 주세요." },
       { status: 400 }

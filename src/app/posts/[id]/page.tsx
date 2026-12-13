@@ -2,11 +2,14 @@ import { ArrowLeft, BookOpen, EyeOff } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { SourceCard } from "@/components/cards/SourceCard";
 import { MarkdownRenderer } from "@/components/markdown/MarkdownRenderer";
+import { ImagePostGallery } from "@/components/post/ImagePostGallery";
 import { PostDetailActions } from "@/components/post/PostDetailActions";
 import { PublishCelebration } from "@/components/post/PublishCelebration";
 import { TableOfContents } from "@/components/post/TableOfContents";
+import { SeriesPostNavigation } from "@/components/series/SeriesPostNavigation";
 import {
   estimateReadingMinutes,
   extractHeadings,
@@ -52,6 +55,9 @@ export default async function PostDetailPage({
   const displayTitle = getPostDisplayTitle(post);
   const showTitleHeading = post.series_format !== "short" &&
     (post.source_type === "text" || Boolean(post.title?.trim()));
+  const hasExternalSource = post.source_type !== "text" && post.source_type !== "image";
+  const hasVisibleHeader = showTitleHeading || hasExternalSource;
+  const bodySpacing = hasVisibleHeader ? "mt-7 pt-7" : "mt-4 pt-4";
   const readingMinutes = estimateReadingMinutes(post.content);
   const headings = extractHeadings(post.content);
   const publishedStr = formatDateTime(post.published_at || post.created_at);
@@ -82,7 +88,7 @@ export default async function PostDetailPage({
         ) : (
           <>
             <h1 className="sr-only">{displayTitle}</h1>
-            {post.source_type !== "text" && (
+            {hasExternalSource && (
               <SourceCard
                 sourceType={post.source_type}
                 sourceUrl={post.source_url}
@@ -94,7 +100,7 @@ export default async function PostDetailPage({
         )}
 
         {/* Meta Row (Date & Reading Time) */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${hasVisibleHeader ? "mt-5" : ""}`}>
           <div className="flex flex-wrap items-center gap-2.5">
             <time
               dateTime={post.published_at || post.created_at}
@@ -102,11 +108,15 @@ export default async function PostDetailPage({
             >
               {publishedStr}
             </time>
-            <span className="text-zinc-300 dark:text-zinc-700">·</span>
-            <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">
-              <BookOpen className="h-3.5 w-3.5" />
-              약 {readingMinutes}분 읽기
-            </span>
+            {post.source_type !== "image" && (
+              <>
+                <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  약 {readingMinutes}분 읽기
+                </span>
+              </>
+            )}
             {post.status === "draft" && (
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
                 <EyeOff className="h-3 w-3" />
@@ -128,7 +138,7 @@ export default async function PostDetailPage({
         )}
 
         {/* Source Embedded Card (when explicit custom title is shown above) */}
-        {showTitleHeading && post.source_type !== "text" && (
+        {showTitleHeading && hasExternalSource && (
           <div className="mt-6">
             <SourceCard
               sourceType={post.source_type}
@@ -147,15 +157,21 @@ export default async function PostDetailPage({
         )}
 
         {/* Body */}
-        {post.content.trim() ? (
-          <div className="mt-7 border-t border-zinc-200/70 pt-7 dark:border-white/[0.08]">
+        {post.source_type === "image" ? (
+          <div className={hasVisibleHeader ? "mt-6" : "mt-4"}><ImagePostGallery content={post.content} /></div>
+        ) : post.content.trim() ? (
+          <div className={`border-t border-zinc-200/70 dark:border-white/[0.08] ${bodySpacing}`}>
             <MarkdownRenderer content={post.content} />
           </div>
         ) : (
-          <p className="mt-7 border-t border-zinc-200/70 pt-7 text-sm text-zinc-500 dark:border-white/[0.08] dark:text-zinc-400">
+          <p className={`border-t border-zinc-200/70 text-sm text-zinc-500 dark:border-white/[0.08] dark:text-zinc-400 ${bodySpacing}`}>
             작성된 추가 코멘트가 없습니다.
           </p>
         )}
+
+        <Suspense fallback={null}>
+          <SeriesPostNavigation postId={post.id} isOwner={isOwner} />
+        </Suspense>
 
         {/* Tags Footer */}
         {post.tags.length > 0 && (

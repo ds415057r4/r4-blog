@@ -4,8 +4,10 @@ import { DEMO_POSTS } from "./demo-posts";
 import { getTimelinePreview } from "./markdown/timeline-preview";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createServerSupabaseClient } from "./supabase/server";
+import { getPostDisplayTitle } from "./utils";
 
 function toTimelinePost(post: Post): Post {
+  if (post.source_type === "image") return post;
   return { ...post, content: getTimelinePreview(post.content) };
 }
 
@@ -125,6 +127,33 @@ export async function getTimelinePosts(
   const rows = (data || []) as Post[];
   const hasMore = rows.length > limit;
   const posts = (hasMore ? rows.slice(0, limit) : rows).map(toTimelinePost);
+
+  const { data: references, error: referenceError } = posts.length
+    ? await supabase.from("series_posts")
+      .select("post_id, series:series!inner(root:posts!series_root_post_id_fkey(id,title,source_type,source_meta,status))")
+      .in("post_id", posts.map((post) => post.id))
+      .order("series_id")
+      .overrideTypes<{
+        post_id: string;
+        series: { root: Pick<Post, "id" | "title" | "source_type" | "source_meta" | "status"> | null };
+      }[], { merge: false }>()
+    : { data: [], error: null };
+  if (referenceError) console.error("Failed to query timeline references:", referenceError.message);
+
+  const referencesByPost = new Map<string, NonNullable<Post["series_references"]>>();
+  for (const reference of references ?? []) {
+    const root = reference.series.root;
+    if (root?.status !== "published") continue;
+    const roots = referencesByPost.get(reference.post_id) ?? [];
+    if (!roots.some(({ id }) => id === root.id)) {
+      roots.push({ id: root.id, title: getPostDisplayTitle({ ...root, content: "" }) });
+      referencesByPost.set(reference.post_id, roots);
+    }
+  }
+  for (const post of posts) {
+    const roots = referencesByPost.get(post.id);
+    if (roots) post.series_references = roots;
+  }
 
   // Fetch distinct tags lightly
   let tagQuery = supabase.from("posts").select("tags");
