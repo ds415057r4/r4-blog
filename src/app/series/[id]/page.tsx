@@ -7,6 +7,11 @@ import { getSessionUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const EPISODE_VIEWS = [
+  { value: "long", label: "장문만 보기", query: "", emptyMessage: "아직 표시할 장문 하위 글이 없습니다." },
+  { value: "short", label: "단문만 보기", query: "?view=short", emptyMessage: "아직 표시할 단문 하위 글이 없습니다." },
+] as const;
+
 export default async function SeriesDetailPage({
   params,
   searchParams,
@@ -16,17 +21,17 @@ export default async function SeriesDetailPage({
 }) {
   const { id } = await params;
   const { view } = await searchParams;
-  const longOnly = view === "long";
+  const activeView = EPISODE_VIEWS.find(({ value }) => view === value) ?? EPISODE_VIEWS[0];
   const { isOwner } = await getSessionUser();
   const series = await readSeries(id, isOwner);
   if (!series) notFound();
   const seriesPath = `/series/${series.id}`;
   const episodes = series.posts
     .map((post, index) => ({ post, number: index + 1 }))
-    .filter(({ post }) => !longOnly || post.format === "long");
+    .filter(({ post }) => post.format === activeView.value);
 
   return (
-    <article className="mx-auto max-w-2xl space-y-6 py-8">
+    <article className="w-full space-y-6 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/series" className={SERIES_ACTION_CLASS}>
           <ArrowLeft aria-hidden="true" className="size-4" />
@@ -63,18 +68,17 @@ export default async function SeriesDetailPage({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-(--text-primary)">하위 글</h2>
-        <nav aria-label="하위 글 보기" className="flex gap-1">
-          <Link href={seriesPath} aria-current={!longOnly ? "page" : undefined} scroll={false} className={SERIES_ACTION_CLASS}>
-            전체
-          </Link>
-          <Link href={`${seriesPath}?view=long`} aria-current={longOnly ? "page" : undefined} scroll={false} className={SERIES_ACTION_CLASS}>
-            장문만 보기
-          </Link>
+        <nav aria-label="하위 글 보기" className="flex flex-wrap gap-1">
+          {EPISODE_VIEWS.map(({ value, label, query }) => (
+            <Link key={value} href={`${seriesPath}${query}`} aria-current={activeView.value === value ? "page" : undefined} scroll={false} className={SERIES_ACTION_CLASS}>
+              {label}
+            </Link>
+          ))}
         </nav>
       </div>
       {episodes.length === 0 ? (
         <p className="glass-card glass-card-static rounded-3xl p-6 text-sm text-(--text-secondary)">
-          {longOnly ? "아직 표시할 장문 하위 글이 없습니다." : "아직 표시할 하위 글이 없습니다."}
+          {activeView.emptyMessage}
         </p>
       ) : (
         <ol className="glass-card glass-card-static divide-y divide-(--border-hairline) rounded-3xl px-4 sm:px-6">

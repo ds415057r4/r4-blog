@@ -1,11 +1,12 @@
 "use client";
 
-import { CornerDownRight, EyeOff } from "lucide-react";
+import { EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
 import { SourceCard } from "@/components/cards/SourceCard";
 import { ImagePostGallery } from "@/components/post/ImagePostGallery";
+import { SeriesReferences } from "@/components/series/SeriesReferences";
 import { cn, formatDate, getPostDisplayTitle } from "@/lib/utils";
 import type { Post } from "@/types/post";
 
@@ -122,25 +123,9 @@ export function TimelineItem({
           )}
         </div>
 
-        {references.length > 0 && (
-          <div role="group" aria-label="기준 글" className="relative mb-3 flex items-start gap-2">
-            <TimelineNode position="top-0.5 -left-12 -translate-x-px sm:-left-15" />
-            <span className="flex size-5 shrink-0 items-center justify-center text-(--text-secondary)">
-              <CornerDownRight aria-hidden="true" className="size-3.5" />
-            </span>
-            <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
-              {references.map((root) => (
-                <Link
-                  key={root.id}
-                  href={`/posts/${root.id}`}
-                  className="min-w-0 wrap-break-word text-sm leading-5 font-semibold text-(--text-primary) underline decoration-(--border-hairline) underline-offset-4 hover:decoration-current"
-                >
-                  {root.title}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
+        <SeriesReferences references={references}>
+          <TimelineNode position="top-0.5 -left-12 -translate-x-px sm:-left-15" />
+        </SeriesReferences>
 
         {/* Desktop Title + Badges Row */}
         {hasVisibleTitle ? (

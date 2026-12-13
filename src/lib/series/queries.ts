@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { DEMO_POSTS } from "@/lib/demo-posts";
 import { sanitizePostgrestQuery } from "@/lib/posts";
 import { getSupabaseConfig } from "@/lib/supabase/config";
@@ -113,15 +114,9 @@ export async function readSeries(id: string, isOwner: boolean): Promise<SeriesDe
   };
 }
 
-export async function readSeriesForPost(postId: string, isOwner: boolean): Promise<SeriesNavigation[]> {
+const readRelatedSeries = cache(async (postId: string, isOwner: boolean) => {
   const reader = await seriesReader(isOwner);
-  if (!reader) {
-    const { id, title, root, posts } = demoSeries;
-    return root && (root.id === postId || posts.some((post) => post.id === postId))
-      ? [{ id, title, root, posts }]
-      : [];
-  }
-  if (!isSeriesUuid(postId)) return [];
+  if (!reader || !isSeriesUuid(postId)) return { reader, series: [] };
 
   const series = await readBatches((start, end) => reader.from("series")
     .select(`id,title,root:posts!series_root_post_id_fkey!inner(${POST_FIELDS}),membership:series_posts()`)
@@ -132,6 +127,31 @@ export async function readSeriesForPost(postId: string, isOwner: boolean): Promi
     .order("id")
     .range(start, end)
     .overrideTypes<{ id: string; title: string; root: PostRow }[], { merge: false }>());
+  return { reader, series };
+});
+
+export async function readSeriesReferences(postId: string, isOwner: boolean) {
+  const { reader, series } = await readRelatedSeries(postId, isOwner);
+  if (!reader) {
+    const { root, posts } = demoSeries;
+    return root && posts.some((post) => post.id === postId) ? [root] : [];
+  }
+
+  const roots = new Map<string, SeriesPost>();
+  for (const { root } of series) {
+    if (root.id !== postId && !roots.has(root.id)) roots.set(root.id, toSeriesPost(root));
+  }
+  return Array.from(roots.values());
+}
+
+export async function readSeriesForPost(postId: string, isOwner: boolean): Promise<SeriesNavigation[]> {
+  const { reader, series } = await readRelatedSeries(postId, isOwner);
+  if (!reader) {
+    const { id, title, root, posts } = demoSeries;
+    return root && (root.id === postId || posts.some((post) => post.id === postId))
+      ? [{ id, title, root, posts }]
+      : [];
+  }
 
   if (series.length === 0) return [];
 

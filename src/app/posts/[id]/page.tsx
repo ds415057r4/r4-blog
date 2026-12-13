@@ -10,16 +10,25 @@ import { PostDetailActions } from "@/components/post/PostDetailActions";
 import { PublishCelebration } from "@/components/post/PublishCelebration";
 import { TableOfContents } from "@/components/post/TableOfContents";
 import { SeriesPostNavigation } from "@/components/series/SeriesPostNavigation";
+import { SeriesReferences } from "@/components/series/SeriesReferences";
 import {
   estimateReadingMinutes,
   extractHeadings,
 } from "@/lib/markdown/reading-time";
 import { getPostById } from "@/lib/posts";
-import { canCreateSeriesChild } from "@/lib/series/queries";
+import { canCreateSeriesChild, readSeriesReferences } from "@/lib/series/queries";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatDateTime, getPostDisplayTitle } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+
+async function PostSeriesReferences({ postId, isOwner }: { postId: string; isOwner: boolean }) {
+  const references = await readSeriesReferences(postId, isOwner).catch((error: unknown) => {
+    console.error("Failed to load series references:", error);
+    return [];
+  });
+  return <SeriesReferences references={references} />;
+}
 
 export async function generateMetadata({
   params,
@@ -53,14 +62,17 @@ export default async function PostDetailPage({
   }
 
   const displayTitle = getPostDisplayTitle(post);
-  const showTitleHeading = post.series_format !== "short" &&
+  const isShortEpisode = post.series_format === "short";
+  const showTitleHeading = !isShortEpisode &&
     (post.source_type === "text" || Boolean(post.title?.trim()));
   const hasExternalSource = post.source_type !== "text" && post.source_type !== "image";
   const hasVisibleHeader = showTitleHeading || hasExternalSource;
   const bodySpacing = hasVisibleHeader ? "mt-7 pt-7" : "mt-4 pt-4";
-  const readingMinutes = estimateReadingMinutes(post.content);
-  const headings = extractHeadings(post.content);
-  const publishedStr = formatDateTime(post.published_at || post.created_at);
+  const readingMinutes = isShortEpisode || post.source_type === "image"
+    ? null
+    : estimateReadingMinutes(post.content);
+  const headings = isShortEpisode ? [] : extractHeadings(post.content);
+  const postDate = post.published_at || post.created_at;
   const canCreateChild =
     isOwner && user?.id === post.author_id && await canCreateSeriesChild(post.id);
 
@@ -79,7 +91,11 @@ export default async function PostDetailPage({
         </Link>
       </div>
 
-      <article className="glass-card glass-card-static rounded-3xl p-6 sm:p-9 print:rounded-none print:border-0 print:p-0">
+      <article className="glass-card glass-card-static relative rounded-3xl p-6 sm:p-9 print:rounded-none print:border-0 print:p-0">
+        <Suspense fallback={null}>
+          <PostSeriesReferences postId={post.id} isOwner={isOwner} />
+        </Suspense>
+
         {/* Primary Subject: Heading Title or External Source Card */}
         {showTitleHeading ? (
           <h1 className="text-2xl font-bold leading-tight tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-3xl">
@@ -99,23 +115,13 @@ export default async function PostDetailPage({
           </>
         )}
 
-        {/* Meta Row (Date & Reading Time) */}
-        <div className={`flex flex-wrap items-center justify-between gap-3 ${hasVisibleHeader ? "mt-5" : ""}`}>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <time
-              dateTime={post.published_at || post.created_at}
-              className="font-mono text-xs text-zinc-500 dark:text-zinc-400"
-            >
-              {publishedStr}
-            </time>
-            {post.source_type !== "image" && (
-              <>
-                <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  약 {readingMinutes}분 읽기
-                </span>
-              </>
+        {(readingMinutes !== null || post.status === "draft") && (
+          <div className={`flex flex-wrap items-center gap-2.5 ${hasVisibleHeader ? "mt-5" : ""}`}>
+            {readingMinutes !== null && (
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-(--text-secondary)">
+                <BookOpen aria-hidden="true" className="size-3.5" />
+                약 {readingMinutes}분 읽기
+              </span>
             )}
             {post.status === "draft" && (
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
@@ -124,7 +130,7 @@ export default async function PostDetailPage({
               </span>
             )}
           </div>
-        </div>
+        )}
 
         {(isOwner || isDemo) && (
           <div className="mt-4">
@@ -169,9 +175,15 @@ export default async function PostDetailPage({
           </p>
         )}
 
-        <Suspense fallback={null}>
-          <SeriesPostNavigation postId={post.id} isOwner={isOwner} />
-        </Suspense>
+        <time dateTime={postDate} className="mt-5 block font-mono text-xs text-(--text-secondary)">
+          {formatDateTime(postDate)}
+        </time>
+
+        {!isShortEpisode && (
+          <Suspense fallback={null}>
+            <SeriesPostNavigation postId={post.id} isOwner={isOwner} />
+          </Suspense>
+        )}
 
         {/* Tags Footer */}
         {post.tags.length > 0 && (
