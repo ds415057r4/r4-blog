@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import { BlogAnalytics } from "@/components/analytics/BlogAnalytics";
 import { DotMatrixBackdrop } from "@/components/layout/DotMatrixBackdrop";
 import { Header } from "@/components/layout/Header";
 import { ScrollToTopButton } from "@/components/layout/ScrollToTopButton";
@@ -55,7 +56,7 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const siteTitle = getSiteTitle();
-  const { isOwner } = await getSessionUser();
+  const { isOwner, requiresMfa } = await getSessionUser();
 
   return (
     <html
@@ -85,6 +86,7 @@ export default async function RootLayout({
           </main>
           <ScrollToTopButton />
         </ThemeProvider>
+        {!isOwner && !requiresMfa && <BlogAnalytics />}
       </body>
     </html>
   );
