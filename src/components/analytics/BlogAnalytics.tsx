@@ -1,6 +1,7 @@
 "use client";
 
-import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const IGNORED_PATH_PATTERNS = [
   /^\/(?:login|write|edit)(?:\/|$)/,
@@ -8,9 +9,9 @@ const IGNORED_PATH_PATTERNS = [
   /^\/series\/[^/]+\/edit(?:\/|$)/,
 ];
 
-export function filterAnalyticsEvent(
-  event: BeforeSendEvent
-): BeforeSendEvent | null {
+export function filterAnalyticsEvent<T extends { url: string }>(
+  event: T
+): T | null {
   let pathname: string;
   try {
     pathname = new URL(event.url, "http://localhost").pathname;
@@ -26,5 +27,10 @@ export function filterAnalyticsEvent(
 }
 
 export function BlogAnalytics() {
-  return <Analytics beforeSend={filterAnalyticsEvent} />;
+  return (
+    <>
+      <Analytics beforeSend={filterAnalyticsEvent} />
+      <SpeedInsights beforeSend={filterAnalyticsEvent} />
+    </>
+  );
 }

@@ -16,7 +16,7 @@
 - **웹 에디터 (`/write`, `/edit/[id]`):** 마크다운 작성/분할 미리보기, URL 자동 추출 & 수동 보정, Supabase Storage 이미지 업로드, 임시저장(`draft`)/발행(`published`)
 - **본인 전용 내보내기 (`/posts/[id]`):** YAML Frontmatter 포함 `.md` 파일 다운로드 및 `@media print` 최적화 PDF 저장
 - **RSS · SEO 기본 (`/rss.xml`, `/sitemap.xml`, `/robots.txt`):** 발행된 글 RSS 2.0 피드, 동적 사이트맵·크롤러 규칙 및 글·시리즈 Open Graph 메타데이터 제공
-- **방문자 통계 (Vercel Web Analytics):** Vercel 프로젝트 대시보드에서 **Analytics**를 활성화하면 페이지별 조회수·유입 통계를 수집합니다(로그인한 소유자 방문 및 관리 경로는 자동 제외).
+- **방문자 · 성능 통계 (Vercel Web Analytics & Speed Insights):** Vercel 프로젝트 대시보드에서 **Analytics**와 **Speed Insights**를 활성화하면 페이지별 조회수·유입 통계와 Core Web Vitals를 수집합니다(로그인한 소유자 방문 및 관리 경로는 자동 제외).
 
 ## 로컬 실행 및 Supabase 연동 방법
 
