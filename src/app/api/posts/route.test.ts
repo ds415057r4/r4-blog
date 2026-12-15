@@ -1,8 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import { checkBotId } from "botid/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServerSupabaseClient, getSessionUser } from "@/lib/supabase/server";
 import { PATCH } from "./[id]/route";
 import { POST } from "./route";
+
+vi.mock("botid/server", () => ({
+  checkBotId: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(),
@@ -16,6 +21,12 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.example");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "public-test-key");
   fetchDatabase.mockReset();
+  vi.mocked(checkBotId).mockResolvedValue({
+    isHuman: true,
+    isBot: false,
+    isVerifiedBot: false,
+    bypassed: true,
+  });
   vi.mocked(createServerSupabaseClient).mockResolvedValue(
     createClient("https://project.example", "public-test-key", {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -179,4 +190,24 @@ describe("image posts", () => {
       expect(fetchDatabase).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("bot protection", () => {
+  it("rejects unverified bot requests before reading auth or writing to the database", async () => {
+    vi.mocked(checkBotId).mockResolvedValueOnce({
+      isHuman: false,
+      isBot: true,
+      isVerifiedBot: false,
+      bypassed: false,
+    });
+
+    const request = new Request("https://blog.example/api/posts", {
+      method: "POST",
+      body: JSON.stringify({ title: "제목", content: "본문", source_type: "text", status: "published" }),
+    });
+
+    const response = await POST(request);
+    expect(response.status).toBe(403);
+    expect(fetchDatabase).not.toHaveBeenCalled();
+  });
 });

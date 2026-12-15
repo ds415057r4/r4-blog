@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectBotRequest } from "@/lib/botid";
 import { fetchSourceMetadata } from "@/lib/metadata/fetch-metadata";
 import { isSafeExternalHttpUrl } from "@/lib/metadata/parse-url";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -13,6 +14,9 @@ const ALLOWED_SOURCE_TYPES = new Set<SourceType>([
 ]);
 
 export async function POST(request: Request) {
+  const botResponse = await rejectBotRequest();
+  if (botResponse) return botResponse;
+
   if (isSupabaseConfigured()) {
     const { user, isOwner } = await getSessionUser();
     if (!user) {

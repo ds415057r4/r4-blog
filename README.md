@@ -17,6 +17,7 @@
 - **본인 전용 내보내기 (`/posts/[id]`):** YAML Frontmatter 포함 `.md` 파일 다운로드 및 `@media print` 최적화 PDF 저장
 - **RSS · SEO 기본 (`/rss.xml`, `/sitemap.xml`, `/robots.txt`):** 발행된 글 RSS 2.0 피드, 동적 사이트맵·크롤러 규칙 및 글·시리즈 Open Graph 메타데이터 제공
 - **방문자 · 성능 통계 (Vercel Web Analytics & Speed Insights):** Vercel 프로젝트 대시보드에서 **Analytics**와 **Speed Insights**를 활성화하면 페이지별 조회수·유입 통계와 Core Web Vitals를 수집합니다(로그인한 소유자 방문 및 관리 경로는 자동 제외).
+- **봇 차단 (Vercel BotID):** `/api/posts` 및 `/api/metadata` 요청을 클라이언트 챌린지(`src/instrumentation-client.ts`)와 서버 검증(`checkBotId`)으로 보호합니다. Vercel 프로젝트 대시보드에서 **BotID**를 활성화하면 프로덕션에서 동작합니다.
 
 ## 로컬 실행 및 Supabase 연동 방법
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectBotRequest } from "@/lib/botid";
 import { TIMELINE_PAGE_SIZE } from "@/lib/constants";
 import { containsOnlyOwnedImages } from "@/lib/markdown/image-post";
 import { getTimelinePosts } from "@/lib/posts";
@@ -15,6 +16,9 @@ const SOURCE_TYPES = new Set<SourceType>(["text", "youtube", "twitter", "github"
 const POST_STATUSES = new Set<PostStatus>(["draft", "published"]);
 
 export async function GET(request: Request) {
+  const botResponse = await rejectBotRequest();
+  if (botResponse) return botResponse;
+
   const { searchParams } = new URL(request.url);
   const rawSource = searchParams.get("source") || "all";
   const source =
@@ -49,6 +53,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const botResponse = await rejectBotRequest();
+  if (botResponse) return botResponse;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       {

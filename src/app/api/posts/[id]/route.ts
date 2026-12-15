@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectBotRequest } from "@/lib/botid";
 import { containsOnlyOwnedImages } from "@/lib/markdown/image-post";
 import { getPostById } from "@/lib/posts";
 import { isSeriesEpisodeFormat } from "@/lib/series/model";
@@ -32,6 +33,9 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const botResponse = await rejectBotRequest();
+  if (botResponse) return botResponse;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "데모 모드에서는 글을 수정할 수 없습니다." },
@@ -182,6 +186,9 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const botResponse = await rejectBotRequest();
+  if (botResponse) return botResponse;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "데모 모드에서는 글을 삭제할 수 없습니다." },
