@@ -25,7 +25,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function getSiteTitle(): string {
-  return process.env.NEXT_PUBLIC_SITE_TITLE?.trim() || "kdh-blog";
+  return process.env.NEXT_PUBLIC_SITE_TITLE?.trim() || "가소성 — Blog";
 }
 
 export function isOwnerUser(

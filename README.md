@@ -49,7 +49,7 @@ cp .env.example .env.local
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
-NEXT_PUBLIC_SITE_TITLE=kdh-blog
+NEXT_PUBLIC_SITE_TITLE="가소성 — Blog"
 NEXT_PUBLIC_SITE_URL=https://your-blog.example.com
 OWNER_EMAIL=your-email@example.com
 GITHUB_TOKEN=

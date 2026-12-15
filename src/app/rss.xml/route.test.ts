@@ -10,7 +10,7 @@ describe("GET /rss.xml", () => {
     vi.stubEnv("SITE_URL", "");
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     vi.stubEnv("VERCEL_URL", "");
-    vi.stubEnv("NEXT_PUBLIC_SITE_TITLE", "kdh-blog");
+    vi.stubEnv("NEXT_PUBLIC_SITE_TITLE", "");
   });
 
   afterEach(() => {
@@ -28,6 +28,7 @@ describe("GET /rss.xml", () => {
       "public, max-age=0, s-maxage=600, stale-while-revalidate=3600"
     );
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(body).toContain("<title>가소성 — Blog</title>");
     expect(body).toContain('<atom:link href="https://demo.example.com/rss.xml"');
     expect(body).toContain("https://demo.example.com/posts/demo-long-architecture");
   });
