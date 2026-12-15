@@ -5,6 +5,7 @@ import { DotMatrixBackdrop } from "@/components/layout/DotMatrixBackdrop";
 import { Header } from "@/components/layout/Header";
 import { ScrollToTopButton } from "@/components/layout/ScrollToTopButton";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { getSiteUrl, SITE_DESCRIPTION } from "@/lib/site";
 import { getSiteTitle } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 import "./globals.css";
@@ -17,13 +18,34 @@ const jetbrainsMono = JetBrains_Mono({
 
 export function generateMetadata(): Metadata {
   const siteTitle = getSiteTitle();
+  const siteUrl = getSiteUrl();
   return {
+    metadataBase: new URL(siteUrl),
     title: {
       default: siteTitle,
       template: `%s · ${siteTitle}`,
     },
-    description:
-      "YouTube, Twitter(X), GitHub 등 다양한 출처의 생각과 장문 글을 시간순으로 기록하는 멀티소스 타임라인 블로그",
+    description: SITE_DESCRIPTION,
+    alternates: {
+      types: {
+        "application/rss+xml": [
+          { url: "/rss.xml", title: `${siteTitle} RSS Feed` },
+        ],
+      },
+    },
+    openGraph: {
+      type: "website",
+      locale: "ko_KR",
+      siteName: siteTitle,
+      title: siteTitle,
+      description: SITE_DESCRIPTION,
+      url: "/",
+    },
+    twitter: {
+      card: "summary",
+      title: siteTitle,
+      description: SITE_DESCRIPTION,
+    },
   };
 }
 

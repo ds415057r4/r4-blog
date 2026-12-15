@@ -1,11 +1,17 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import { SourceSymbol } from "@/components/cards/SourceIcon";
+import { buildPageMetadata } from "@/lib/seo";
+import { getSiteTitle } from "@/lib/supabase/config";
 
-export const metadata: Metadata = {
-  title: "소개",
-  description: "ds415057r4와 타임라인 블로그 소개",
-};
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "소개",
+    description: "ds415057r4와 타임라인 블로그 소개",
+    canonicalPath: "/about",
+    siteTitle: getSiteTitle(),
+  });
+}
 
 export default function AboutPage() {
   return (

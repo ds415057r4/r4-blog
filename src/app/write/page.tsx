@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PostEditor } from "@/components/editor/PostEditor";
 import { getPostById } from "@/lib/posts";
@@ -6,6 +7,11 @@ import { canCreateSeriesChild } from "@/lib/series/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 import { getPostDisplayTitle } from "@/lib/utils";
+
+export const metadata: Metadata = {
+  title: "글쓰기",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

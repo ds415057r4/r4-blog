@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { findSeriesPosts } from "@/app/series/actions";
 import { SeriesEditor } from "@/components/series/SeriesEditor";
@@ -5,6 +6,11 @@ import { isSeriesUuid } from "@/lib/series/model";
 import { readSeries } from "@/lib/series/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "시리즈 편집",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

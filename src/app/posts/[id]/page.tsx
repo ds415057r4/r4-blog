@@ -16,7 +16,10 @@ import {
   extractHeadings,
 } from "@/lib/markdown/reading-time";
 import { getPostById } from "@/lib/posts";
+import { buildPostMetadata } from "@/lib/seo";
 import { canCreateSeriesChild, readSeriesReferences } from "@/lib/series/queries";
+import { getSiteUrl } from "@/lib/site";
+import { getSiteTitle } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatDateTime, getPostDisplayTitle } from "@/lib/utils";
 
@@ -40,12 +43,13 @@ export async function generateMetadata({
   const { post } = await getPostById(id, isOwner);
 
   if (!post) {
-    return { title: "글을 찾을 수 없습니다" };
+    return {
+      title: "글을 찾을 수 없습니다",
+      robots: { index: false, follow: false },
+    };
   }
 
-  return {
-    title: getPostDisplayTitle(post),
-  };
+  return buildPostMetadata(post, getSiteTitle(), getSiteUrl());
 }
 
 export default async function PostDetailPage({

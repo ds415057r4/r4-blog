@@ -1,8 +1,8 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { type SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { DEMO_POSTS } from "@/lib/demo-posts";
 import { sanitizePostgrestQuery } from "@/lib/posts";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import { createPublicSupabaseClient } from "@/lib/supabase/public";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPostDisplayTitle } from "@/lib/utils";
 import type { Post } from "@/types/post";
@@ -41,13 +41,9 @@ const demoSeries: SeriesDetail = {
 };
 
 async function seriesReader(isOwner: boolean) {
-  const config = getSupabaseConfig();
-  if (!config) return null;
   // A public page always reads with the anonymous role unless the app confirmed owner MFA.
   if (!isOwner) {
-    return createClient(config.url, config.publishableKey, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    });
+    return createPublicSupabaseClient();
   }
   return createServerSupabaseClient();
 }
@@ -220,4 +216,28 @@ export async function listOwnerSeriesPosts(
     posts: rows.slice(0, SERIES_POSTS_PAGE_SIZE).map(toSeriesPost),
     nextOffset: rows.length > SERIES_POSTS_PAGE_SIZE ? offset + SERIES_POSTS_PAGE_SIZE : null,
   };
+}
+
+export interface SitemapSeriesEntry {
+  id: string;
+  updated_at: string;
+}
+
+export async function listPublicSeriesForSitemap(): Promise<SitemapSeriesEntry[]> {
+  const reader = createPublicSupabaseClient();
+  if (!reader) {
+    const fallbackUpdatedAt =
+      DEMO_POSTS.find((p) => p.id === demoSeries.root?.id)?.updated_at ?? "2026-12-10T11:30:00Z";
+    return [{ id: demoSeries.id, updated_at: fallbackUpdatedAt }];
+  }
+
+  return readBatches((start, end) =>
+    reader
+      .from("series")
+      .select("id, updated_at")
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(start, end)
+      .overrideTypes<SitemapSeriesEntry[], { merge: false }>()
+  );
 }

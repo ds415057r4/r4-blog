@@ -3,6 +3,7 @@ import { TIMELINE_PAGE_SIZE } from "./constants";
 import { DEMO_POSTS } from "./demo-posts";
 import { getTimelinePreview } from "./markdown/timeline-preview";
 import { isSupabaseConfigured } from "./supabase/config";
+import { createPublicSupabaseClient } from "./supabase/public";
 import { createServerSupabaseClient } from "./supabase/server";
 import { getPostDisplayTitle } from "./utils";
 
@@ -127,7 +128,6 @@ export async function getTimelinePosts(
   const rows = (data || []) as Post[];
   const hasMore = rows.length > limit;
   const posts = (hasMore ? rows.slice(0, limit) : rows).map(toTimelinePost);
-
   const { data: references, error: referenceError } = posts.length
     ? await supabase.from("series_posts")
       .select("post_id, series:series!inner(root:posts!series_root_post_id_fkey(id,title,source_type,source_meta,status))")
@@ -209,4 +209,92 @@ export async function getPostById(
   }
 
   return { post, isDemo: false };
+}
+
+const FEED_POST_COLUMNS =
+  "id, author_id, title, slug, content, source_type, source_url, source_meta, tags, status, published_at, created_at, updated_at, series_format";
+const SITEMAP_BATCH_SIZE = 500;
+const SITEMAP_MAX_POSTS = 50_000;
+
+export interface SitemapPostEntry {
+  id: string;
+  published_at: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+function getPublishedSortTime(post: Pick<Post, "published_at" | "created_at">): number {
+  const timestamp = Date.parse(post.published_at || post.created_at);
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
+export async function getPublishedPostsForFeed(limit = 50): Promise<Post[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_POSTS.filter((p) => p.status === "published")
+      .slice()
+      .sort((a, b) => getPublishedSortTime(b) - getPublishedSortTime(a))
+      .slice(0, limit);
+  }
+
+  const supabase = createPublicSupabaseClient();
+  if (!supabase) {
+    throw new Error("Public Supabase client is unavailable.");
+  }
+
+  const { data, error } = await supabase
+    .from("posts")
+    .select(FEED_POST_COLUMNS)
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error("Failed to query posts for RSS feed:", error.message);
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as unknown as Post[];
+}
+
+export async function getPublishedPostsForSitemap(): Promise<SitemapPostEntry[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_POSTS.filter((p) => p.status === "published").map(
+      ({ id, published_at, updated_at, created_at }) => ({
+        id,
+        published_at,
+        updated_at,
+        created_at,
+      })
+    );
+  }
+
+  const supabase = createPublicSupabaseClient();
+  if (!supabase) {
+    throw new Error("Public Supabase client is unavailable.");
+  }
+
+  const entries: SitemapPostEntry[] = [];
+  for (let start = 0; start < SITEMAP_MAX_POSTS; start += SITEMAP_BATCH_SIZE) {
+    const end = Math.min(start + SITEMAP_BATCH_SIZE - 1, SITEMAP_MAX_POSTS - 1);
+    const { data, error } = await supabase
+      .from("posts")
+      .select("id, published_at, updated_at, created_at")
+      .eq("status", "published")
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(start, end);
+
+    if (error) {
+      console.error("Failed to query posts for sitemap:", error.message);
+      throw new Error(error.message);
+    }
+
+    const rows = (data ?? []) as SitemapPostEntry[];
+    entries.push(...rows);
+    if (rows.length < SITEMAP_BATCH_SIZE) break;
+  }
+
+  return entries;
 }

@@ -1,11 +1,33 @@
 import { ArrowLeft, ChevronRight, Pencil } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SERIES_ACTION_CLASS } from "@/components/series/styles";
+import { buildSeriesMetadata } from "@/lib/seo";
 import { readSeries } from "@/lib/series/queries";
+import { getSiteTitle } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { isOwner } = await getSessionUser();
+  const series = await readSeries(id, isOwner);
+
+  if (!series) {
+    return {
+      title: "시리즈를 찾을 수 없습니다",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  return buildSeriesMetadata(series, getSiteTitle());
+}
 
 const EPISODE_VIEWS = [
   { value: "long", label: "장문만 보기", query: "", emptyMessage: "아직 표시할 장문 하위 글이 없습니다." },

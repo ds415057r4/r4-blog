@@ -2,11 +2,21 @@ import { ChevronRight, ListOrdered, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SERIES_ACTION_CLASS } from "@/components/series/styles";
+import { buildPageMetadata } from "@/lib/seo";
 import { listSeries } from "@/lib/series/queries";
+import { getSiteTitle } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "시리즈" };
 export const dynamic = "force-dynamic";
+
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "시리즈",
+    description: "작성자가 주제별로 묶고 순서를 정리한 연재 시리즈 목록",
+    canonicalPath: "/series",
+    siteTitle: getSiteTitle(),
+  });
+}
 
 export default async function SeriesPage() {
   const { isOwner } = await getSessionUser();

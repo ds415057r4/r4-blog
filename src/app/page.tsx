@@ -1,11 +1,23 @@
 import { Sparkles } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { TimelineFeed } from "@/components/timeline/TimelineFeed";
 import { TIMELINE_PAGE_SIZE } from "@/lib/constants";
 import { getTimelinePosts } from "@/lib/posts";
+import { buildPageMetadata } from "@/lib/seo";
+import { SITE_DESCRIPTION } from "@/lib/site";
+import { getSiteTitle } from "@/lib/supabase/config";
 import { getSessionUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    description: SITE_DESCRIPTION,
+    canonicalPath: "/",
+    siteTitle: getSiteTitle(),
+  });
+}
 
 export default async function HomePage() {
   const [{ posts, hasMore, availableTags, isDemo }, { isOwner }] =

@@ -15,6 +15,7 @@
   - **GitHub:** `owner/repo` / Issue / Pull Request 카드 + 언어/스타 수/상태 배지
 - **웹 에디터 (`/write`, `/edit/[id]`):** 마크다운 작성/분할 미리보기, URL 자동 추출 & 수동 보정, Supabase Storage 이미지 업로드, 임시저장(`draft`)/발행(`published`)
 - **본인 전용 내보내기 (`/posts/[id]`):** YAML Frontmatter 포함 `.md` 파일 다운로드 및 `@media print` 최적화 PDF 저장
+- **RSS · SEO 기본 (`/rss.xml`, `/sitemap.xml`, `/robots.txt`):** 발행된 글 RSS 2.0 피드, 동적 사이트맵·크롤러 규칙 및 글·시리즈 Open Graph 메타데이터 제공
 
 ## 로컬 실행 및 Supabase 연동 방법
 
@@ -48,6 +49,7 @@ cp .env.example .env.local
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
 NEXT_PUBLIC_SITE_TITLE=kdh-blog
+NEXT_PUBLIC_SITE_URL=https://your-blog.example.com
 OWNER_EMAIL=your-email@example.com
 GITHUB_TOKEN=
 ```
